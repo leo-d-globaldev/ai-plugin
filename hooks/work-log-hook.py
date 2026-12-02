@@ -9,10 +9,11 @@ Active only in a repo whose CLAUDE.md has a "## AI-KIT" section. Level from the 
                  scripts/work-log.py reads them; tells Claude about work logs still open.
   pre            before Edit/Write/MultiEdit/NotebookEdit: no open work log in this session ->
                  remind: let it through with a note to Claude; strict: deny, with the fix.
-                 Writes under .gdv/ and .ai/ are always allowed.
+                 Writes under .gdv/, .ai/ and .ai-ledger/ are always allowed.
   session-end    closes the work logs this session left open (outcome auto-closed, closed_by=hook) so the time and tokens are not lost; the next session-start says
                  they are still recorded. Only starts that knew their session (sid_from=env): a start that
                  guessed it may carry another session's id, and closing it would end the caller's log.
+                 With "- ledger: on", then pushes the ledger when it has local commits (best effort, 45 s).
 
 Never blocks on an internal error. No third-party packages.
 """
@@ -20,6 +21,7 @@ import glob, json, os, re, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WL = os.path.join(HERE, "..", "scripts", "work-log.py")
+LEDGER = os.path.join(HERE, "..", "scripts", "ledger.py")
 
 
 def repo_root(cwd):
@@ -44,6 +46,15 @@ def level(cwd):
         return env
     lm = re.search(r"^-\s*worklog:\s*(off|remind|strict)\b", m.group(1), re.M | re.I)
     return lm.group(1).lower() if lm else "remind"
+
+
+def ledger_on(cwd):
+    try:
+        text = open(os.path.join(cwd, "CLAUDE.md"), encoding="utf-8").read()
+    except OSError:
+        return False
+    m = re.search(r"^## AI-KIT\s*$(.*?)(?=^## |\Z)", text, re.S | re.M)
+    return bool(m and re.search(r"^-\s*ledger:\s*on\b", m.group(1), re.M | re.I))
 
 
 def open_logs(cwd, session=None):
@@ -96,7 +107,8 @@ def main():
             pend = ""
         note = (f"AI-KIT work log ({lvl}): each skill run on an intent starts with "
                 f"python3 \"${{CLAUDE_PLUGIN_ROOT}}/scripts/work-log.py\" start <ID> --skill <name> and ends with stop; "
-                f"the record goes to .ai/worklog/ and is committed with the work.")
+                + ("the record is committed on the ai/ledger branch (.ai-ledger/.ai/worklog/) by work-log.py itself."
+                   if ledger_on(cwd) else "the record goes to .ai/worklog/ and is committed with the work."))
         if pend and not pend.startswith("work-log: nothing"):
             note += "\nWork logs still open (stop them when their work is done):\n" + pend
         emit({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": note}})
@@ -110,13 +122,19 @@ def main():
                                capture_output=True, timeout=60)
             except subprocess.SubprocessError:
                 print(f"work-log: could not auto-close {key} in time", file=sys.stderr)
+        if ledger_on(cwd):
+            try:
+                subprocess.run([sys.executable, LEDGER, "push", "--if-ahead", "--tries", "2"], cwd=cwd,
+                               capture_output=True, timeout=45)
+            except subprocess.SubprocessError:
+                print("work-log: ledger push did not finish in time; run scripts/ledger.py push", file=sys.stderr)
         return
     if mode != "pre":
         return
     tool = data.get("tool_name", "")
     ti = data.get("tool_input") or {}
     path = str(ti.get("file_path") or ti.get("notebook_path") or "")
-    if re.search(r"(^|[\\/])\.(gdv|ai)[\\/]", path):
+    if re.search(r"(^|[\\/])\.(gdv|ai|ai-ledger)[\\/]", path):
         return
     if open_logs(cwd, sid):
         return

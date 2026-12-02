@@ -4,9 +4,13 @@ skill loads from plain words ("làm tiếp", "fix bug này") without the person 
 
 Active only when CLAUDE.md has a "## AI-KIT" section. Prints: the config, the person's role from
 CLAUDE.local.md, and the open intents (ID, status, title) of the intent home. Never blocks.
+With "- ledger: on" it first fast-forwards the ledger worktree from origin (scripts/ledger.py sync, 15 s at most),
+so the list shows intents others pushed; offline, it reads the local copy and says so.
 """
 import glob, json, os, re, subprocess, sys
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+LEDGER = os.path.join(HERE, "..", "scripts", "ledger.py")
 ORDER = ["draft", "approved", "specified", "planned", "building", "review", "merged", "testing"]
 
 
@@ -17,6 +21,15 @@ def repo_root(cwd):
         return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else cwd
     except Exception:  # noqa: BLE001
         return cwd
+
+
+def main_root(cwd):
+    try:
+        r = subprocess.run(["git", "-C", cwd, "rev-parse", "--git-common-dir"], capture_output=True, text=True, timeout=5)
+        common = os.path.normpath(os.path.join(cwd, r.stdout.strip())) if r.returncode == 0 and r.stdout.strip() else ""
+    except Exception:  # noqa: BLE001
+        common = ""
+    return os.path.dirname(common) if os.path.basename(common) == ".git" else cwd
 
 
 def section(path, name):
@@ -54,6 +67,17 @@ def main():
     lines = [f"GDV AI-KIT repo. mode={mode} data-class={kit.get('data-class', 'B?')} "
              f"adapter={kit.get('adapter', 'none')} intent-home={kit.get('intent-home', './intent')} "
              f"role={me.get('role', 'not set (run /ship-init)')}."]
+    if (kit.get("ledger") or "").strip().lower() == "on" and kit.get("data-class", "").strip().upper() != "C":
+        lroot = main_root(cwd)   # a worktree session: the ledger lives under the main worktree
+        try:
+            r = subprocess.run([sys.executable, LEDGER, "sync"], cwd=lroot, capture_output=True, text=True, timeout=15)
+            if r.stdout.strip():
+                lines.append(r.stdout.strip().splitlines()[-1])
+        except subprocess.SubprocessError:
+            lines.append("ledger: not synced (timeout); reading the local copy")
+        home = os.path.normpath(os.path.join(lroot, kit.get("intent-home", "./.ai-ledger/intent")))
+        if not os.path.isdir(os.path.join(lroot, ".ai-ledger")):
+            lines.append("ledger: on, but the worktree .ai-ledger/ is missing: run scripts/ledger.py init (or /ship-doctor).")
     if kit.get("data-class", "").strip().upper() == "C":
         lines.append("Data class C: the customer forbids AI on this project. Do not read or change the code.")
     else:

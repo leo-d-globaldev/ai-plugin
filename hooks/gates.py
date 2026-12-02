@@ -13,6 +13,9 @@ Gates:
   main-branch   push to main/master/develop, or a push from that branch -> ask
   force-push    git push --force / -f / --force-with-lease / +refspec -> ask
   delete-branch git branch -D, git push --delete, git push origin :branch -> ask
+  ledger        the ai/ledger branch (intents and work log, scripts/ledger.py): a push that only sends it needs no
+                review and is not a main-branch push; a force push, +refspec, --delete or :ai/ledger aimed at it, or
+                git branch -d/-D ai/ledger -> deny (it is the one copy of the intents and records)
   production    deploy commands aimed at production (defaults below, plus bash_gates) -> ask
   protected     Edit/Write of a protected path (default: migrations, infra, CI files) -> ask
   bugfix-lock   Edit/Write of a test file while .gdv/bugfix-lock.json exists -> ask
@@ -41,13 +44,27 @@ DEFAULT_BASH = [
 ]
 TEST_RE = r"(^|/)(tests?|__tests__|spec|specs|e2e)/|(^|/)test_[^/]*$|_test\.[A-Za-z0-9]+$|\.(test|spec)\.[A-Za-z0-9]+$"
 MAIN = r"(main|master|develop|trunk)"
+LEDGER = "ai/ledger"
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+
+
+def main_root(cwd):
+    """The main worktree of the repo: a session or command inside a linked worktree (.ai-ledger/, a worktree
+    session) still finds the CLAUDE.md of the repo."""
+    common = git(cwd, "rev-parse", "--git-common-dir")
+    if common:
+        common = os.path.normpath(os.path.join(cwd, common))
+        if os.path.basename(common) == ".git":
+            return os.path.dirname(common)
+    return ""
 
 
 def ai_kit(cwd):
     """The AI-KIT section of <cwd>/CLAUDE.md as a dict, or None when the repo does not use the kit."""
     root = git(cwd, "rev-parse", "--show-toplevel") or cwd
-    for base in (cwd, root):
+    for base in (cwd, root, main_root(cwd)):
+        if not base:
+            continue
         try:
             text = open(os.path.join(base, "CLAUDE.md"), encoding="utf-8").read()
         except OSError:
@@ -134,13 +151,18 @@ def protected_check(tin, cwd, root, cfg):
 VALUE_OPTS = ("-o", "--push-option", "--repo", "--receive-pack", "--exec")
 
 
-def push_args(cmd):
-    """The arguments after `git push`, without option values (-o ci.skip), or None when cmd is no push."""
-    m = re.search(r"\bgit\b[^|;&]*?\bpush\b([^|;&]*)", cmd)
-    if not m:
-        return None
+PUSH_RE = r"\bgit\b[^|;&]*?\bpush\b([^|;&]*)"
+
+
+def push_segments(cmd):
+    """(arguments, command text up to the end of that push) for every `git push` in cmd, in order."""
+    return [(clean_args(m.group(1)), cmd[:m.end()]) for m in re.finditer(PUSH_RE, cmd)]
+
+
+def clean_args(text):
+    """The arguments of one push, without option values (-o ci.skip) and quotes."""
     out_, skip = [], False
-    for a in m.group(1).split():
+    for a in (t.strip("'\"") for t in text.split()):
         if skip:
             skip = False
             continue
@@ -151,11 +173,81 @@ def push_args(cmd):
     return out_
 
 
+def push_targets(args, cur):
+    """(destination branch, forced by +, deletes) for each refspec of a push; no refspec -> the current branch."""
+    pos = [a for a in args if not a.startswith("-")]
+    if len(pos) < 2:
+        return [] if "--tags" in args else [(cur, False, False)]
+    res = []
+    for spec in pos[1:]:
+        forced = spec.startswith("+")
+        src, colon, dst = spec.lstrip("+").partition(":")
+        dst = dst if colon else src
+        if dst in ("HEAD", "@"):
+            dst = cur
+        res.append((re.sub(r"^refs/heads/", "", dst), forced, colon and not src))
+    return res
+
+
+def short_opt(args, ch):
+    """True when a short option cluster (-f, -fu, -uf) holds ch."""
+    return any(re.fullmatch(r"-[A-Za-z]+", a) and ch in a[1:] for a in args)
+
+
+def push_cwd(prefix, cwd):
+    """The folder the last push of prefix runs in: `cd DIR && git push`, `git -C DIR push` (the ledger worktree)."""
+    d = cwd
+    cds = list(re.finditer(r"(?:^|[;&|]\s*)(?:cd|pushd)\s+(\S+)\s*(?:&&|;)", prefix))
+    if cds:
+        d = os.path.join(d, cds[-1].group(1).strip("'\""))
+    gs = list(re.finditer(r"\bgit\b([^|;&]*?)\bpush\b", prefix))
+    o = re.search(r"(?:^|\s)-C\s+(\S+)", gs[-1].group(1)) if gs else None
+    if o:
+        d = os.path.join(d, o.group(1).strip("'\""))
+    return d if os.path.isdir(d) else cwd
+
+
+def ledger_checks(args, cwd):
+    """"deny" (decision printed) for any rewrite or deletion of the ledger, "only" for a push of the ledger alone
+    (no review, not the main branch), else None."""
+    cur = git(cwd, "rev-parse", "--abbrev-ref", "HEAD")
+    has_ledger = bool(git(cwd, "rev-parse", "--verify", "--quiet", f"refs/heads/{LEDGER}"))
+    forced = any(re.fullmatch(r"--force(-with-lease)?(=.*)?|--force-if-includes", a) for a in args) or short_opt(args, "f")
+    every = "--all" in args or "--branches" in args
+    if has_ledger and ("--mirror" in args or (every and (forced or "--prune" in args))):
+        out("block", "ledger", f"This push can force-update or delete {LEDGER} on the remote; push branches by name.")
+        return "deny"
+    targets = push_targets(args, cur)
+    led = [t for t in targets if t[0] == LEDGER]
+    if not led:
+        return None
+    force = forced or any(t[1] for t in led)
+    delete = "--delete" in args or short_opt(args, "d") or any(t[2] for t in led)
+    if force or delete:
+        out("block", "ledger", f"{LEDGER} holds the only copy of the intents and work log records: it is never "
+                               "force-pushed or deleted. Use scripts/ledger.py push (fetch, rebase, push); a conflict is "
+                               "resolved by hand.")
+        return "deny"
+    return "only" if len(led) == len(targets) else None
+
+
 def push_checks(cmd, cwd, kit):
-    args = push_args(cmd)
+    """Every `git push` of the command is checked on its own (a ledger push first must not hide a second push),
+    then a PR/MR creation."""
+    segs = push_segments(cmd)
     is_pr = re.search(r"\b(gh\s+pr\s+create|glab\s+mr\s+create)\b", cmd)
-    if args is None and not is_pr:
-        return False
+    for args, prefix in segs:
+        if one_push(args, push_cwd(prefix, cwd), kit):
+            return True
+    return bool(is_pr) and one_push(None, cwd, kit)
+
+
+def one_push(args, cwd, kit):
+    led = ledger_checks(args, cwd) if args is not None else None
+    if led == "deny":
+        return True
+    if led == "only":
+        return False   # no review or main-branch check; the other gates of the command still run (bash_checks)
     if args is not None:
         pos = [a for a in args if not a.startswith("-")]
         if any(re.fullmatch(r"--force(-with-lease)?(=.*)?|-f", a) for a in args) or any(a.startswith("+") for a in pos[1:]):
@@ -171,7 +263,7 @@ def push_checks(cmd, cwd, kit):
         return False
     root = git(cwd, "rev-parse", "--show-toplevel") or cwd
     for name, sha in pushed_commits(args, cwd) if args is not None else [("HEAD", git(cwd, "rev-parse", "HEAD"))]:
-        if not sha or docs_only(cwd, sha, kit):
+        if not sha or docs_only(cwd, sha, kit) or is_ledger(cwd, name):
             continue
         review = review_for(cwd, root, sha, kit)
         if not review:
@@ -239,6 +331,11 @@ def is_tag(cwd, name):
         return False
 
 
+def is_ledger(cwd, name):
+    return re.sub(r"^refs/heads/", "", name) == LEDGER or (name in ("HEAD", "@") and
+                                                           git(cwd, "rev-parse", "--abbrev-ref", "HEAD") == LEDGER)
+
+
 def pushed_commits(args, cwd):
     """(name, commit sha) for each branch a git push sends. No refspec -> HEAD (also with --follow-tags).
     --tags alone pushes only tags. Tags are not reviewed."""
@@ -255,7 +352,27 @@ def pushed_commits(args, cwd):
     return res
 
 
+LEDGER_LOCAL = (
+    # delete, rename over, copy over, or reset the local ledger branch; or move its ref by hand
+    r"\bgit\b[^|;&]*\bbranch\b(?=[^|;&]*\s(-[A-Za-z]*[DdMmCf][A-Za-z]*|--delete|--move|--copy|--force)\b)[^|;&]*",
+    r"\bgit\b[^|;&]*\b(checkout|switch)\b(?=[^|;&]*\s(-[A-Za-z]*[BC][A-Za-z]*|--force-create)\b)[^|;&]*",
+    r"\bgit\b[^|;&]*\bupdate-ref\b[^|;&]*",
+)
+
+
+def ledger_local(cmd):
+    for rx in LEDGER_LOCAL:
+        for m in re.finditer(rx, cmd):
+            words = [w.strip("'\"") for w in m.group(0).split()]
+            if any(re.sub(r"^refs/heads/", "", w) == LEDGER for w in words):
+                return True
+    return False
+
+
 def bash_checks(cmd, cwd, kit, cfg):
+    if ledger_local(cmd):
+        return out("block", "ledger", f"{LEDGER} holds the only copy of the intents and work log records: it is not "
+                                      "deleted, renamed over, reset or moved by hand. Use scripts/ledger.py.")
     if push_checks(cmd, cwd, kit):
         return True
     if re.search(r"\bgit\s+branch\s+(-D|--delete\s+--force|-d)\b", cmd):

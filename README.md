@@ -9,36 +9,10 @@ Claude plugin for GlobalDev's AI-native software lifecycle, built on Anthropic's
 ## Install
 
 - From the GlobalDev organization's plugin library on claude.ai (enabled for everyone through managed settings, `docs/platform.md`).
-- From git, for people outside the org library: `/plugin marketplace add https://github.com/leo-d-globaldev/ai-plugin.git`, then `/plugin install gdv-ai-kit@gdv-ai-kit` (uses the repo's `.claude-plugin/marketplace.json`).
+- From git, for people outside the org library: `/plugin marketplace add git@gitlab.investidea.tech:pokedex/resources/globaldev-ai-dlc-plugin.git`, then `/plugin install gdv-ai-kit@gdv-ai-kit` (uses the repo's `.claude-plugin/marketplace.json`; needs read access to the repo).
 - For a local test of a clone: `claude --plugin-dir PATH_TO_CLONE`.
 
-Source repo: `https://github.com/leo-d-globaldev/ai-plugin`.
-
-## Install on Codex
-
-`codex/` is the same kit built for OpenAI Codex (0.3.0, Codex CLI 0.169). Skills are called `$gdv-ai-kit:ship`, `$gdv-ai-kit:ship-build` and so on, and the gates are rewritten for how Codex runs hooks (Codex ignores `ask`, so every ask becomes a deny with an approval token). Install it **instead of** the Claude plugin on a Codex machine, not next to it: both are named `gdv-ai-kit` and would clash.
-
-1. Clone this repo and add the Codex plugin:
-
-   ```bash
-   git clone https://github.com/leo-d-globaldev/ai-plugin.git
-   codex plugin marketplace add ./ai-plugin/codex
-   codex plugin add gdv-ai-kit@gdv-ai-kit-codex
-   ```
-
-2. **Trust the hooks.** Open Codex, type `/hooks` and trust the PreToolUse hook. A plugin hook runs only after the person trusts it, a changed hook needs trust again, and without it the gates do nothing and Codex does not say so.
-3. Copy the prefix rules and merge the config (it makes Codex read the project's `CLAUDE.md`, so the `## AI-KIT` section applies):
-
-   ```bash
-   mkdir -p ~/.codex/rules && cp ai-plugin/codex/rules/gdv.rules ~/.codex/rules/
-   cat ai-plugin/codex/config.toml.template   # merge into ~/.codex/config.toml
-   ```
-
-4. Optional second layer for pushes: `cp ai-plugin/codex/pre-push.sh .git/hooks/pre-push` in the project repo, with `GDV_CODEX_HOOK` pointing at `gates_codex.py` when it is not next to the script.
-5. In the project repo run `$gdv-ai-kit:ship-init` once (writes the `## AI-KIT` section, `AGENTS.local.md` with your role, `AGENTS.md`), then `$gdv-ai-kit:ship-doctor`.
-6. Check the gate: ask Codex to run `git push --force origin x`; it must say the force-push gate blocked it.
-
-To update, `git pull` in the clone and run `codex plugin add gdv-ai-kit@gdv-ai-kit-codex` again; trust the hooks again if they changed. Gates, the approval token and its limits: `codex/README.md`.
+Source repo: `git@gitlab.investidea.tech:pokedex/resources/globaldev-ai-dlc-plugin.git`.
 
 ## Getting started
 
@@ -68,7 +42,7 @@ Shared rules for every skill (config, intent folder, statuses, approvals, work l
 - `context.py` (SessionStart): the repo's AI-KIT config, your role and the open intents, so plain words pick the right skill.
 - `work-log-hook.py`: reminds (or, with `worklog: strict`, requires) a work log per change; records end in `.ai/worklog/` and are committed.
 
-Optional git pre-push hook for pushes outside Claude: `scripts/pre-push.sh` (`/ship-init` offers it).
+Optional git pre-push hook for pushes outside Claude: `scripts/pre-push.sh` (`/ship-init` offers it). With the ledger, both `gates.py` and `pre-push.sh` let `ai/ledger` be pushed without review and refuse a force push or deletion of it.
 
 ## Verifier agent
 
@@ -82,6 +56,7 @@ Two operations only, used when needed: `get-item` (read a ticket to seed an inte
 
 - Model and effort: `model-*` keys of the `## AI-KIT` section (CONVENTIONS section 1), read by `scripts/kit-config.py models`.
 - Work log: one JSON file per skill run in `.ai/worklog/YYYY-MM/` (time, tokens, outcome, role, models and effort levels with tokens per pair; no names), committed with the work (`scripts/work-log.py`).
+- Ledger (`ledger: on`): intents and work log records live on one orphan branch `ai/ledger`, worktree `.ai-ledger/` (`scripts/ledger.py init|commit|push|sync|status|migrate`), so a branch that is never merged loses nothing and `metrics.py` gives the same numbers on every branch; never merged, never force-pushed or deleted (gates).
 - `scripts/metrics.py`: lead time (intent to merge), first-pass review rate, rework rate, AI tokens per merged change and the share of them spent on rework, AI cost per skill, role, model and effort, from git and the work log. Measure a baseline before the pilot.
 - Usage telemetry (OpenTelemetry) is blocked: managed settings set `CLAUDE_CODE_ENABLE_TELEMETRY` to `0`, `/ship-doctor` reports it if it is on. See `docs/platform.md`.
 
@@ -91,7 +66,7 @@ Two operations only, used when needed: `get-item` (read a ticket to seed an inte
 
 ## Evals
 
-`evals/`: offline hook evals (`evals/run.py --kind hook`), work-log evals (`--kind worklog`) and task evals (`claude -p` with the plugin; paid). How to add one, including one per production bug: `evals/README.md`. Maintainers: `bash evals/install-hook.sh` once per clone installs the pre-push hook that runs them.
+`evals/`: offline hook evals (`evals/run.py --kind hook`), work-log evals (`--kind worklog`), ledger evals (`--kind ledger`) and task evals (`claude -p` with the plugin; paid). How to add one, including one per production bug: `evals/README.md`. Maintainers: `bash evals/install-hook.sh` once per clone installs the pre-push hook that runs them.
 
 ## Migration from 0.x
 
@@ -111,6 +86,7 @@ In a project: run `/ship-init` again (it replaces `## AI-DLC defaults` with `## 
 
 ## Changelog
 
+- **1.5.0** — Feature (20261201-intent-ledger): ledger mode. New key `ledger: on|off` (missing = off, nothing changes for existing projects). With it, intents (`intent.md`, `spec.md`, `tests.md`, `links.md`, statuses) and work log records live on the orphan branch `ai/ledger`, checked out as the worktree `.ai-ledger/` (hidden through `.git/info/exclude`); plans stay in the code repo at `.ai/plans/ID.md`. New `scripts/ledger.py` (`init`, `commit` under a file lock, `push` with fetch-rebase-retry and a stop on conflict, `sync`, `status`, `migrate` from every branch, safe to run again: what the ledger has is never overwritten). A push never touches an uncommitted file in `.ai-ledger/` (a document still being written): it rebases in a temporary worktree and moves the real one with `git reset --keep`; when origin changed a file that has an uncommitted edit, nothing is pushed until that edit is committed. `work-log.py` commits and pushes each record on the ledger; `metrics.py` reads records and intent dates from the ledger ref (same output on any branch) and adds "AI tokens on changes not merged". Gates: a push of `ai/ledger` needs no review; force push, `+ai/ledger`, deletion and `git branch -D ai/ledger` are denied (`gates.py` and `pre-push.sh`); both now find `CLAUDE.md` from a linked worktree (before, a command run inside a worktree without `CLAUDE.md` skipped every gate). SessionStart syncs the ledger, SessionEnd pushes it. CONVENTIONS §2 Ledger mode; six skills commit documents there; `/ship-init` proposes it for new one-repo projects and offers `migrate`; `/ship-doctor` check 14; CI template skips `ai/ledger`. Eval kind `ledger` (19 cases) and 31 hook cases.
 - **1.4.4** — Change (CPA-158): the repo carries `.claude-plugin/marketplace.json` (one entry, the plugin at the repo root) so it can be added with `/plugin marketplace add` and installed from git; `scripts/publish-staging.sh` leaves that file out of the copy published to claude.ai.
 - **1.4.3** — Change (CPA-158): usage telemetry is blocked instead of tagged: the managed settings template sets `CLAUDE_CODE_ENABLE_TELEMETRY` to `0` and no longer names a collector; `/ship-init` no longer writes `OTEL_RESOURCE_ATTRIBUTES`; `/ship-doctor` check 11 now reports telemetry that is on or a leftover tag; platform, client statement and workflow page updated.
 - **1.4.2** — Fix (CPA-158): the plugin is published from a clean copy made by `scripts/publish-staging.sh`, so `.ai/` (this repo's own work logs), `.gdv/` and `CLAUDE.local.md` are not shipped in the plugin; delete the copy after publishing.

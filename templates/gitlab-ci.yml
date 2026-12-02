@@ -12,6 +12,8 @@ gdv-ai-kit-evals:
   stage: test
   image: node:22-bookworm   # has git and python3
   rules:
+    - if: $CI_COMMIT_BRANCH == "ai/ledger"   # intents and work log only (scripts/ledger.py)
+      when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes: [CLAUDE.md, .claude/**/*, evals/**/*, .gitlab-ci.yml]
     - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS

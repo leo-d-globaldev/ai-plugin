@@ -14,17 +14,22 @@ including the session's subagents. Time: wall clock between start and stop ("ela
 
 Records: every stop writes one JSON file, .ai/worklog/YYYY-MM/<ended>-<ID>-<skill>.json, in the repo the
 session runs in. One file per run, so parallel branches never conflict; commit them with the work.
+With "- ledger: on" in the AI-KIT section (and the worktree .ai-ledger/ in place, scripts/ledger.py init), the record
+goes to .ai-ledger/.ai/worklog/ instead and is committed on the ai/ledger branch at once (pushed when possible),
+whatever branch the session is on; report and show read it there.
 Fields: id, skill, run, outcome, tokens, elapsed_s, active_s, models, efforts, by_model (tokens per model
 and effort level, read from each assistant message), subagents, started, ended, session,
 plugin, role (CLAUDE.local.md), repo. No names or emails, no secrets, never calls a tracker.
 Local state (open logs, sessions) stays in .gdv/ (ignored by git).
 """
-import glob, json, os, re, subprocess, sys, time
+import contextlib, glob, json, os, re, subprocess, sys, time
 from datetime import datetime, timezone
 
 GAP = 600
 FIELDS = ("input", "output", "cache_write", "cache_read")
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import ledger as L  # noqa: E402
 WORK = os.path.join(".gdv", "work")
 RECORDS = os.path.join(".ai", "worklog")
 # Claude names its transcript folder after the session folder, not the repo root; the hook passes it in GDV_SESSION_CWD
@@ -181,9 +186,41 @@ def save(key, st):
         json.dump(st, fh, indent=2)
 
 
+def ledger_root():
+    """The main worktree when the ledger is on and its worktree exists, else None (records stay in .ai/worklog/)."""
+    try:
+        root = L.main_root(os.getcwd())
+        if not L.enabled(root):
+            return None
+        if L.has_worktree(root):
+            return root
+        print("work-log: ledger: on, but the worktree .ai-ledger/ is missing: run scripts/ledger.py init; "
+              "using .ai/worklog/ meanwhile", file=sys.stderr)
+    except Exception as e:  # noqa: BLE001
+        print(f"work-log: ledger not read: {e}", file=sys.stderr)
+    return None
+
+
+def records_dir(lroot="unset"):
+    lroot = ledger_root() if lroot == "unset" else lroot
+    return os.path.join(L.worktree(lroot), ".ai", "worklog") if lroot else RECORDS
+
+
+def to_ledger(lroot, key, r, f):
+    """Commit the record on the ledger and try one push; messages go to stderr, a failure never loses the file."""
+    with contextlib.redirect_stdout(sys.stderr):
+        try:
+            L.commit(lroot, f"docs({key}): work log {r['skill']} run {r['run']} {r['outcome']}", [f])
+            L.push(lroot, tries=1, lock_wait=0, net=20)   # busy or slow: the SessionEnd hook pushes later
+        except SystemExit as e:
+            print(f"work-log: record written, ledger step not done: {e}")
+        except Exception as e:  # noqa: BLE001
+            print(f"work-log: record written, ledger step not done: {e}")
+
+
 def records():
     rs = []
-    for f in sorted(glob.glob(os.path.join(RECORDS, "*", "*.json"))):
+    for f in sorted(glob.glob(os.path.join(glob.escape(records_dir()), "*", "*.json"))):
         r = _read_json(f)
         if r.get("id"):
             rs.append(r)
@@ -255,12 +292,15 @@ def stop(key, outcome="done", by="skill"):
          "closed_by": by, "role": role(), "repo": os.path.basename(os.getcwd())}
     del st["open"]
     save(key, st)
-    d = os.path.join(RECORDS, r["ended"][:7])
+    lroot = ledger_root()
+    d = os.path.join(records_dir(lroot), r["ended"][:7])
     os.makedirs(d, exist_ok=True)
     f = os.path.join(d, f"{r['ended'].replace(':', '').replace('-', '')}-{key}-{r['skill']}.json")
     with open(f, "w", encoding="utf-8") as fh:
         json.dump(r, fh, indent=1)
         fh.write("\n")
+    if lroot:
+        to_ledger(lroot, key, r, f)
     r["_file"] = f
     return r
 
