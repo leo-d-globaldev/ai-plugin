@@ -9,11 +9,11 @@ description: Use for QC work on a change - "viết test case", "test ticket PROJ
 
 Stage 4 Test for QC: QC owns what "passes" means (the Acceptance) and keeps the feedback loop honest. Read `../../CONVENTIONS.md` first.
 
-Every stop after `worklog_codex.py start` calls `worklog_codex.py stop <ID> --outcome X` first (CONVENTIONS §4): `gate` waiting for a person, `blocked` missing input, `failed`, `done`. QC documents (`tests.md`, e2e tests) are committed on a `qc/ID` branch (or the docs repo); a push of intent and `.ai/` files only needs no AI review, e2e test code does.
+Every stop after `worklog_codex.py start` calls `worklog_codex.py stop <ID> --outcome X` first (CONVENTIONS §4): `gate` waiting for a person, `blocked` missing input, `failed`, `done`. QC documents (`tests.md`, e2e tests) are committed on a `qc/ID` branch (or the docs repo; with `ledger: on`, `tests.md` and statuses go to the ledger by CONVENTIONS §2, Ledger mode, while e2e test code stays on `qc/ID`); a push of intent and `.ai/` files only needs no AI review, e2e test code does.
 
 ## No argument: what should QC do now?
 
-Read every `<intent-home>/*/intent.md` front matter on the main branch (`git fetch` first when there is a remote), `tests.md`, `links.md` and git, and answer with one list, most urgent first. The status a developer writes lives on their branch until the merge; on main read the branch in `links.md` (`git branch -r --merged`) for the truth:
+Read every `<intent-home>/*/intent.md` front matter on the main branch (`git fetch` first when there is a remote; with `ledger: on`, in `.ai-ledger/` after `ledger.py sync`), `tests.md`, `links.md` and git, and answer with one list, most urgent first. The status a developer writes lives on their branch until the merge; on main read the branch in `links.md` (`git branch -r --merged`) for the truth:
 
 | State | QC does |
 |---|---|
@@ -25,15 +25,15 @@ Read every `<intent-home>/*/intent.md` front matter on the main branch (`git fet
 
 "Ready for QC" comes from `qc-signal` (CONVENTIONS §1): `merge` → the branch in `links.md` is merged into the main branch (`git branch -r --merged`) or the intent says `merged`; `ticket-status:NAME` → `get-item` shows that status. Multi-repo projects default to the ticket status. Say for each line why it is there. Ticket keys the person gives (or pastes from their tracker board, e.g. the "Ready for QC" column) with no intent folder yet → list them as `--plan` work: there is no tracker search, only `get-item` per key.
 
-**Writing `merged`.** This mode writes one thing: an intent whose branch git shows merged into the main branch, and whose status is before `merged`, is set to `status: merged` (on the main branch, in a commit `docs(ID): merged` after the person's yes; semi-auto: list them and leave them). It is the only skill that sets `merged`; `$gdv-ai-kit:ship` and QC rely on it. A parent intent has no branch: it is set to `merged` when every child is `merged`, in the same commit.
+**Writing `merged`.** After it writes `merged`, run `python3 "../../scripts/intent-graph.py" --write` and commit `graph.json graph.html` with it (CONVENTIONS §2, Intent graph); a bug intent from `--bug` does the same. This mode writes one thing: an intent whose branch git shows merged into the main branch, and whose status is before `merged`, is set to `status: merged` (on the main branch, or on the ledger with `ledger: on`, in a commit `docs(ID): merged` after the person's yes; semi-auto: list them and leave them). It is the only skill that sets `merged`; `$gdv-ai-kit:ship-anything` and QC rely on it. A parent intent has no branch: it is set to `merged` when every child is `merged`, in the same commit.
 
 ## --plan
 
-1. `worklog_codex.py start <ID> --skill ship-test`. No `intent.md` and the ID is a ticket key → `get-item` and write a minimal intent as `$gdv-ai-kit:ship-build` step 2 does (ticket rule, CONVENTIONS §2), so the work shows in `$gdv-ai-kit:ship` and the session context. Source of acceptance, in order: `spec.md` Acceptance, `intent.md` Acceptance, the ticket. None → ask the BA (manual) or write the question into the intent's Open questions (semi-auto) and stop (`blocked`).
+1. `worklog_codex.py start <ID> --skill ship-test`. No `intent.md` and the ID is a ticket key → `get-item` and write a minimal intent as `$gdv-ai-kit:ship-build` step 2 does (ticket rule, CONVENTIONS §2), so the work shows in `$gdv-ai-kit:ship-anything` and the session context. Source of acceptance, in order: `spec.md` Acceptance, `intent.md` Acceptance, the ticket. None → ask the BA (manual) or write the question into the intent's Open questions (semi-auto) and stop (`blocked`).
 2. Write `<intent-home>/<ID>/tests.md` from `../../templates/intent/tests.md`: at least one case per acceptance row, plus the edges a tester would try (empty, too long, no permission, slow network, two users at once). Mark each case `e2e` (automated) or `manual`.
 3. Automated cases: write them in the repo's e2e framework (find it in `CLAUDE.md` or the project; none → keep them manual and say so). Multi-repo: the e2e repo or the docs repo, as `CLAUDE.md` says.
 4. A case that shows the acceptance is ambiguous → flag it to the BA; do not guess the expected result.
-5. `worklog_codex.py stop <ID> --outcome done`. Commit when QC agrees: `test(ID): test cases` on the `qc/ID` branch.
+5. `worklog_codex.py stop <ID> --outcome done`. Commit when QC agrees: `test(ID): test cases` on the `qc/ID` branch (`tests.md` on the ledger with `ledger: on`).
 
 ## --run
 

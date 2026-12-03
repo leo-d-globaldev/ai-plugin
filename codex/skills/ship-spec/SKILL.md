@@ -27,7 +27,7 @@ Every stop after `worklog_codex.py start` calls `worklog_codex.py stop <ID> --ou
      - add a `## Breakdown` table to the parent `spec.md`: child, system, owner, depends-on, contract it provides or uses;
      - check that `depends-on` has no cycle and names only children of this parent or existing intents.
 4. **Review with the PO/BA.** Concerns first. The PO resolves each with its owner; write the resolution. Then ask for approval. Only a person's yes in chat sets the spec's `approved: "NAME DATE"` and the intent's `status: specified`. semi-auto: write the spec, list the concerns, stop at approval (`gate`); the intent stays `approved` and `$gdv-ai-kit:ship-build` refuses a spec whose `approved:` is empty.
-5. Commit when the person agrees: `docs(ID): spec`, on a `docs/ID` branch or the docs repo, as for the intent.
+5. Commit when the person agrees (first `python3 "../../scripts/intent-graph.py" --write`: the status and the children changed; commit `graph.json graph.html` with it, CONVENTIONS §2, Intent graph): `docs(ID): spec`, on a `docs/ID` branch or the docs repo, as for the intent (`ledger: on` → on the ledger, CONVENTIONS §2, Ledger mode).
 6. `worklog_codex.py stop <ID> --outcome done|gate`. Next, in one line: QC `$gdv-ai-kit:ship-test ID --plan` and Dev `$gdv-ai-kit:ship-build ID`, in parallel (QC writes cases while Dev builds).
 
 ## Helper skills

@@ -60,6 +60,7 @@ One sentence: what the project is and who uses it.
 - review-gate: block        # block | ask | off
 - qc-url:                    # QC environment, if any (a person may override it in AGENTS.local.md)
 - worklog: remind
+- ledger: off               # on: intents and work log on the ai/ledger branch, intent-home ./.ai-ledger/intent
 # Model and effort per stage, MODEL/EFFORT (empty = the session's own); a person may override each in AGENTS.local.md. Optional:
 # - model-easy: sonnet/medium
 # - model-medium: sonnet/high

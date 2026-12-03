@@ -22,12 +22,19 @@ Per period, from data that is already in the repos (no tracker, no spreadsheet):
     rework are not counted in it.
   - AI cost: tokens and active hours per skill and per role, from .ai/worklog/; tokens per model and
     effort level (by_model in records from 1.1.8; older records count under their models, effort "-")
+  - ledger (a repo with "- ledger: on", or --ledger REF): records and intent creation times are read from the
+    ai/ledger ref (git objects, not the working tree), so the result is the same on any checked-out branch and
+    keeps the runs of branches that were never merged; adds "AI tokens on changes not merged" (records whose
+    ID has no merge on the main branch, at any time)
 Numbers are per change and per team, never per person. Measure a baseline before the pilot.
 No third-party packages.
 """
 import argparse, glob, json, os, re, statistics, subprocess, sys
 from collections import defaultdict
 from datetime import datetime, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ledger as L  # noqa: E402
 
 
 def git(repo, *args):
@@ -46,26 +53,64 @@ def in_period(t, a):
     return (not a.since or t >= a.since) and (not a.until or t < a.until)
 
 
+def keep(r, where, rs):
+    try:
+        ts(r["ended"])
+    except (ValueError, KeyError, TypeError, AttributeError):
+        print(f"metrics: skipped unreadable record {where}", file=sys.stderr)
+        return
+    if isinstance(r, dict) and r.get("id") and r.get("skill"):
+        rs.append(r)
+
+
+def ledger_worklog(repo, ref):
+    """Records under .ai/worklog/ of the ledger ref, read from git objects (one cat-file batch)."""
+    rs = []
+    paths = [p for p in git(repo, "ls-tree", "-r", "--name-only", ref, "--", ".ai/worklog").splitlines()
+             if p.endswith(".json")]
+    if not paths:
+        return rs
+    try:
+        b = subprocess.run(["git", "-C", repo, "cat-file", "--batch"], input="".join(f"{ref}:{p}\n" for p in paths).encode(),
+                           capture_output=True, timeout=120).stdout
+    except (OSError, subprocess.SubprocessError):
+        return rs
+    i = 0
+    for p in paths:
+        nl = b.index(b"\n", i)
+        head = b[i:nl].split()
+        i = nl + 1
+        if len(head) < 3 or head[1] != b"blob":
+            continue
+        n = int(head[2])
+        body, i = b[i:i + n], i + n + 1
+        try:
+            r = json.loads(body.decode("utf-8"))
+        except ValueError:
+            print(f"metrics: skipped unreadable record {ref}:{p}", file=sys.stderr)
+            continue
+        keep(r, f"{ref}:{p}", rs)
+    return rs
+
+
 def worklog(repos):
     rs = []
     for repo in repos:
         for f in glob.glob(os.path.join(glob.escape(repo), ".ai", "worklog", "*", "*.json")):
             try:
                 r = json.load(open(f, encoding="utf-8"))
-                ts(r["ended"])
-            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            except (OSError, ValueError):
                 print(f"metrics: skipped unreadable record {f}", file=sys.stderr)
                 continue
-            if isinstance(r, dict) and r.get("id") and r.get("skill"):
-                rs.append(r)
+            keep(r, f, rs)
     # one record per run, also when two paths (a repo and the intent home) hold the same work log
     return list({(r["id"], r["ended"], r["skill"], r.get("session")): r for r in rs}.values())
 
 
-def intent_created(home):
-    """ID -> time of the first commit that added <home>/<ID>/intent.md."""
+def intent_created(home, ref=None, path="."):
+    """ID -> time of the first commit that added <home>/<ID>/intent.md (on ref when given: the ledger)."""
     out, repo = {}, home
-    log = git(repo, "log", "--diff-filter=A", "--format=@%cI", "--name-only", "--", ".")
+    log = git(repo, "log", *([ref] if ref else []), "--diff-filter=A", "--format=@%cI", "--name-only", "--", path)
     t = None
     for line in log.splitlines():
         if line.startswith("@"):
@@ -134,15 +179,31 @@ def main():
     ap.add_argument("--repo", action="append", default=[])
     ap.add_argument("--intent-home", default="intent")
     ap.add_argument("--branch", help="main branch to read merges from (default: main, else master)")
+    ap.add_argument("--ledger", help="ledger ref to read records and intents from (default: ai/ledger, or origin's "
+                                     "when ahead, in a repo with ledger: on)")
     ap.add_argument("--md", action="store_true")
     a = ap.parse_args()
     a.since = ts(a.since + "T00:00:00+00:00") if a.since else None
     a.until = ts(a.until + "T00:00:00+00:00") if a.until else None
     repos = a.repo or ["."]
-    created = intent_created(a.intent_home) if os.path.isdir(a.intent_home) else {}
-    merged = [(t, i, r) for r in repos for t, i in merges(r, a.branch) if in_period(t, a)]
+    ledgers = {}   # repo -> ledger ref
+    for r in repos:
+        root = L.main_root(r)
+        lref = a.ledger or (L.ref(root) if L.enabled(root) else None)
+        if lref:
+            ledgers[r] = lref
+    plain = [r for r in repos if r not in ledgers]
+    created = {}
+    if plain and os.path.isdir(a.intent_home):
+        created.update(intent_created(a.intent_home))
+    allwl = worklog(plain + ([a.intent_home] if plain and os.path.isdir(a.intent_home) else []))
+    for r, lref in ledgers.items():
+        for i, t in intent_created(r, lref, "intent").items():
+            created[i] = min(t, created.get(i, t))
+        allwl += ledger_worklog(r, lref)
+    every_merge = [(t, i, r) for r in repos for t, i in merges(r, a.branch)]
+    merged = [m for m in every_merge if in_period(m[0], a)]
     lead = [(t - created[i]).total_seconds() / 3600 for t, i, _ in merged if i in created and t > created[i]]
-    allwl = worklog(repos + ([a.intent_home] if os.path.isdir(a.intent_home) else []))
     wl = [r for r in allwl if in_period(ts(r["ended"]), a)]
     first_review = {}
     for r in sorted(wl, key=lambda r: r["ended"]):
@@ -184,6 +245,9 @@ def main():
          round(rtok / len(merged_ids)) if merged_ids and mtok else "not measured"),
         ("rework tokens share", f"{rtok / mtok:.0%}" if mtok else "not measured"),
     ]
+    if ledgers:   # only the ledger keeps the runs of branches never merged
+        ever = {i for _, i, _ in every_merge}
+        rows.append(("AI tokens on changes not merged", sum(run_tokens(r) for r in wl if r["id"] not in ever)))
     if a.md:
         print("| Measure | Value |\n|---|---|")
         for k, v in rows:

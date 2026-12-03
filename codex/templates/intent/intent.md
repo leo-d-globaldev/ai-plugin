@@ -6,6 +6,7 @@ ticket: <PROJ-123, optional>
 repos: [<repo>, <repo>]
 parent: ""            # child of a split intent: the parent ID
 depends-on: []        # intents whose merge this one needs first (a contract, an API)
+relates: []           # optional: related intents, no order
 owner: ""             # who builds it: NAME (role); one owner per intent
 status: draft
 approved: ""

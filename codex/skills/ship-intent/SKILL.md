@@ -24,7 +24,7 @@ No shell (claude.ai, Cowork): skip the `worklog_codex.py` steps and say so in on
    - semi-auto: no questions; write what the source says and list every gap in Open questions.
 4. **Write** `<intent-home>/<ID>/intent.md` from `../../templates/intent/intent.md`, `status: draft`. Keep it to about half a page in the originator's own words. Multi-repo project: fill `repos:` when it is already clear.
 5. **Approval.** Show it and ask the PO/BA who owns the outcome: approve, change, or drop. Only that person's yes in chat sets `status: approved` and `approved: "NAME (ROLE) DATE"`. The originator is the approver → still ask in one line.
-6. **Commit** when the person agrees: `docs(ID): intent` on a `docs/ID` branch (CONVENTIONS §2: a push that holds only intent and `.ai/` files needs no AI review), or the docs repo's main branch when the project allows it. People without Git: write through the Git connector, which opens a PR.
+6. **Commit** when the person agrees. First `python3 "../../scripts/intent-graph.py" --write` (CONVENTIONS §2, Intent graph) and add `graph.json graph.html` to the commit: `docs(ID): intent` on a `docs/ID` branch (CONVENTIONS §2: a push that holds only intent and `.ai/` files needs no AI review), or the docs repo's main branch when the project allows it. `ledger: on` → `ledger.py commit` and `ledger.py push` on the ledger instead (CONVENTIONS §2, Ledger mode). People without Git: write through the Git connector, which opens a PR.
 7. `worklog_codex.py stop <ID> --outcome done` (`gate` when waiting for approval). Next step, in one line, once the intent is approved: `$gdv-ai-kit:ship-spec ID` (project-based) or `$gdv-ai-kit:ship-build ID` (small change, no spec needed). Still draft → name who approves it.
 
 ## Helper skills
