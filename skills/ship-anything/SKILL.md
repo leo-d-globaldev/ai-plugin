@@ -1,11 +1,11 @@
 ---
-name: ship
-description: One entry point for the GDV AI-KIT when the person does not know or remember which step to run - "/ship làm tiếp", "/ship tôi muốn thêm tính năng X", "/ship PROJ-123", "what should I do next", "bước tiếp theo là gì". Reads the person's words, their role and the state of the intent folders, says which skill fits and why, then runs it (in manual mode after one yes). Takes optional free text, an optional KEY and --mode=manual|semi-auto.
+name: ship-anything
+description: One entry point for the GDV AI-KIT when the person does not know or remember which step to run - "/ship-anything làm tiếp", "/ship-anything tôi muốn thêm tính năng X", "/ship-anything PROJ-123", "what should I do next", "bước tiếp theo là gì". Reads the person's words, their role and the state of the intent folders, says which skill fits and why, then runs it (in manual mode after one yes). Takes optional free text, an optional KEY and --mode=manual|semi-auto.
 ---
 
-# ship
+# ship-anything
 
-The fallback entry point. Most of the time the right skill loads by itself from what the person says; `/ship` is for when it does not, or when the person prefers one command. Read `${CLAUDE_PLUGIN_ROOT}/CONVENTIONS.md` first.
+The fallback entry point. Most of the time the right skill loads by itself from what the person says; `/ship-anything` is for when it does not, or when the person prefers one command. Read `${CLAUDE_PLUGIN_ROOT}/CONVENTIONS.md` first.
 
 ## Flow
 
@@ -31,5 +31,5 @@ The fallback entry point. Most of the time the right skill loads by itself from 
 
 ## Rules
 
-- `/ship` itself changes nothing; the skill it runs does, under that skill's own rules and gates.
+- `/ship-anything` itself changes nothing; the skill it runs does, under that skill's own rules and gates.
 - It never skips a gate because the person asked for "the next step".

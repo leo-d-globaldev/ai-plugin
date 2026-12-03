@@ -85,7 +85,7 @@ approved: ""                # "Lan (PO) 2026-11-15" once a person said yes
 
 `status` moves forward only: `draft → approved → specified → planned → building → review → merged → testing → done`. A skill sets the status of its own step and nothing beyond it. Two statuses need a person's explicit yes in chat, said by that person, before the skill writes them: `approved` (and `approved:` on `spec.md`, `plan.md`), and `done`. A skill never writes `done`; the person does, or tells the skill to after QC passed. `merged` is set only by `/ship-test` (no argument), on the main branch, when git shows the intent's branch merged.
 
-The state of the work is read from these files and git, never from memory: `/ship` and the skills listing "open work" read every `intent/*/intent.md` front matter.
+The state of the work is read from these files and git, never from memory: `/ship-anything` and the skills listing "open work" read every `intent/*/intent.md` front matter.
 
 ## 3. Modes
 

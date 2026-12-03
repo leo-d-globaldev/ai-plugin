@@ -83,7 +83,7 @@ def main():
     else:
         lines.append("Pick the skill from the person's words: idea → ship-intent, spec/design → ship-spec, "
                      "ticket/implement/fix → ship-build, review/push/PR → ship-review, test/QC/bug → ship-test; "
-                     "unsure → /ship. Gates (push without review, main branch, production, protected paths) are hooks.")
+                     "unsure → /ship-anything. Gates (push without review, main branch, production, protected paths) are hooks.")
         if not os.path.isdir(home):
             lines.append(f"Intent home {home} not found (a docs repo not cloned?).")
         else:

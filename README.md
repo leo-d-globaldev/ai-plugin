@@ -30,7 +30,7 @@ Source repo: `git@gitlab.investidea.tech:pokedex/resources/globaldev-ai-dlc-plug
 | 4 Test — Feedback loop, evals | `/ship-test` | QC | `tests.md`, e2e tests, runs, bugs with a failing test |
 | 5 Deploy — AI review, hooks as gates | `/ship-review` + `hooks/gates.py` | Dev, lead | review of HEAD; push and PR/MR blocked without it |
 | 6 Maintain — Closing the loop | `/ship-maintain`, `scripts/control-band.py` | on-call, PO | draft `intent.md` from a signal, for triage |
-| Any | `/ship`, `/ship-init`, `/ship-doctor`, `policy-client-data` | everyone | routing, setup, health check, customer-data policy |
+| Any | `/ship-anything`, `/ship-init`, `/ship-doctor`, `policy-client-data` | everyone | routing, setup, health check, customer-data policy |
 
 Shared rules for every skill (config, intent folder, statuses, approvals, work log, gates): `CONVENTIONS.md`. Usage flows per kind of project (project-based, staff-aug/ODC, maintenance, ongoing Jira projects, several tickets at once, one change across several systems and people, QC): `docs/ai-kit-workflow-v1.html`.
 
@@ -79,13 +79,14 @@ Two operations only, used when needed: `get-item` (read a ticket to seed an inte
 | `/ship-dev-execute` | `/ship-build` |
 | `/ship-lead-ai-review` | `/ship-review` (local, gated by the hook) |
 | `/ship-qc-testcases`, `/ship-qc-triage` | `/ship-test --plan`, `--run`, `--bug` |
-| `/ship-next`, `/ship-*-next` | automatic skill choice, `/ship` |
+| `/ship-next`, `/ship-*-next` | automatic skill choice, `/ship-anything` |
 | `/ship-pm-plan`, `-effort`, `-status`, `-risk`, `-retro`, `-release`, `-client-report`, `/ship-dev-deploy` | removed (playbook: no sprint planning layer); numbers from `scripts/metrics.py` |
 
 In a project: run `/ship-init` again (it replaces `## AI-DLC defaults` with `## AI-KIT`), then `/ship-doctor`. Tickets and pages already on Windshift stay there; new work starts in `intent/`.
 
 ## Changelog
 
+- **1.6.0** — Change (breaking for the command): the fallback entry skill `ship` is renamed `ship-anything` (`/ship-anything`, Codex `$gdv-ai-kit:ship-anything`), so it sorts and reads with the other `ship-*` skills. No alias: the workflow page, slides, CONVENTIONS, SessionStart hint and CLAUDE.md use the new name; older changelog lines keep the old one. Codex package source (`targets/codex/src/wording.json`) points at the new path; its `out/` is not rebuilt here.
 - **1.5.1** — Fix: `scripts/publish-staging.sh` leaves `dist/` out of the publish copy (an old build zip made claude.ai refuse the plugin: "Zip cannot contain nested zip files"). CLAUDE.md lists the steps to release a snapshot to GitHub.
 - **1.5.0** — Feature (20261201-intent-ledger): ledger mode. New key `ledger: on|off` (missing = off, nothing changes for existing projects). With it, intents (`intent.md`, `spec.md`, `tests.md`, `links.md`, statuses) and work log records live on the orphan branch `ai/ledger`, checked out as the worktree `.ai-ledger/` (hidden through `.git/info/exclude`); plans stay in the code repo at `.ai/plans/ID.md`. New `scripts/ledger.py` (`init`, `commit` under a file lock, `push` with fetch-rebase-retry and a stop on conflict, `sync`, `status`, `migrate` from every branch, safe to run again: what the ledger has is never overwritten). A push never touches an uncommitted file in `.ai-ledger/` (a document still being written): it rebases in a temporary worktree and moves the real one with `git reset --keep`; when origin changed a file that has an uncommitted edit, nothing is pushed until that edit is committed. `work-log.py` commits and pushes each record on the ledger; `metrics.py` reads records and intent dates from the ledger ref (same output on any branch) and adds "AI tokens on changes not merged". Gates: a push of `ai/ledger` needs no review; force push, `+ai/ledger`, deletion and `git branch -D ai/ledger` are denied (`gates.py` and `pre-push.sh`); both now find `CLAUDE.md` from a linked worktree (before, a command run inside a worktree without `CLAUDE.md` skipped every gate). SessionStart syncs the ledger, SessionEnd pushes it. CONVENTIONS §2 Ledger mode; six skills commit documents there; `/ship-init` proposes it for new one-repo projects and offers `migrate`; `/ship-doctor` check 14; CI template skips `ai/ledger`. Eval kind `ledger` (19 cases) and 31 hook cases.
 - **1.4.4** — Change (CPA-158): the repo carries `.claude-plugin/marketplace.json` (one entry, the plugin at the repo root) so it can be added with `/plugin marketplace add` and installed from git; `scripts/publish-staging.sh` leaves that file out of the copy published to claude.ai.
