@@ -25,7 +25,7 @@ Every stop after `work-log.py start` calls `work-log.py stop <ID> --outcome X` f
      - add a `## Breakdown` table to the parent `spec.md`: child, system, owner, depends-on, contract it provides or uses;
      - check that `depends-on` has no cycle and names only children of this parent or existing intents.
 4. **Review with the PO/BA.** Concerns first. The PO resolves each with its owner; write the resolution. Then ask for approval. Only a person's yes in chat sets the spec's `approved: "NAME DATE"` and the intent's `status: specified`. semi-auto: write the spec, list the concerns, stop at approval (`gate`); the intent stays `approved` and `/ship-build` refuses a spec whose `approved:` is empty.
-5. Commit when the person agrees: `docs(ID): spec`, on a `docs/ID` branch or the docs repo, as for the intent (`ledger: on` → on the ledger, CONVENTIONS §2, Ledger mode).
+5. Commit when the person agrees (first `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/intent-graph.py" --write`: the status and the children changed; commit `graph.json graph.html` with it, CONVENTIONS §2, Intent graph): `docs(ID): spec`, on a `docs/ID` branch or the docs repo, as for the intent (`ledger: on` → on the ledger, CONVENTIONS §2, Ledger mode).
 6. `work-log.py stop <ID> --outcome done|gate`. Next, in one line: QC `/ship-test ID --plan` and Dev `/ship-build ID`, in parallel (QC writes cases while Dev builds).
 
 ## Helper skills

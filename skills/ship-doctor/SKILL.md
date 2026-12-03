@@ -25,6 +25,7 @@ Read-only. Each check is **ok**, **problem** (with the one fix) or **not checked
 | 12 | Leftovers | work logs still open (`work-log.py pending`); `.gdv/bugfix-lock.json` whose bug intent is `merged` or later; `plans/KEY.md` at the repo root (0.x); old commands in `CLAUDE.md`, `README` or `docs/`: `grep -rEn '/ship-(dev|ba|lead|pm|qc)-|/ship-next'` (replace them with the 1.x skills, see the plugin README) |
 | 13 | Model and effort | `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/kit-config.py" models` prints a `problem:` line (a value of `model-easy`, `model-medium`, `model-hard`, `model-verify` or `model-review`, in `CLAUDE.md` or `CLAUDE.local.md`, with a bad shape or an effort outside `low|medium|high|xhigh|max`). Whether the host applies them is not checked (only a session start shows it; the work log records what ran) |
 | 14 | Ledger (only with `ledger: on`) | `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" status` prints `ledger branch missing`, `ledger worktree missing` (fix: `ledger.py init`), `N ledger commits not pushed` (fix: `ledger.py push`; exit 2 = a conflict to resolve by hand in `.ai-ledger/`) or `behind` (fix: `ledger.py sync`); `intent-home` is not `./.ai-ledger/intent`; `intent/` or `.ai/worklog/` still holds files on the main branch that the ledger does not (fix: `ledger.py migrate`) |
+| 15 | Intent graph | `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/intent-graph.py" --check` exits 1 (graph missing or stale: run `intent-graph.py --write`, then commit `graph.json graph.html`); the problems it prints (unknown ID, cycle) |
 
 ## Answer
 
