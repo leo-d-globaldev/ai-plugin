@@ -9,9 +9,9 @@ approved: ""                # "NAME (PO/BA) DATE" once approved; the intent's st
 
 ## Requirements
 
-| # | Requirement | From intent |
-|---|---|---|
-| R1 | <...> | What we want, line 1 |
+| # | Requirement | From intent | Module |
+|---|---|---|---|
+| R1 | <...> | What we want, line 1 | <KB module, or - when the project has no KB> |
 
 ## Acceptance
 
@@ -27,6 +27,16 @@ approved: ""                # "NAME (PO/BA) DATE" once approved; the intent's st
 ### Repos touched
 
 - `<repo>`: <what changes>
+
+## KB delta
+
+<!-- Only when the project has a KB (kb/modules.yml on the hub). What this change makes the KB say differently, applied by $gdv-ai-kit:ship-kb refresh ID after the merge: cards, contracts, decisions to change; map changes (a new, merged or split module, owns, depends_on, entities), which need the lead's yes. Nothing changes: write only "none" (a reason after it reads as a change). -->
+
+Cards: <module: what changes>
+Contracts: <name: what changes>
+Decisions: <title>
+Map: <none, or the change>
+applied: ""
 
 ## Breakdown
 

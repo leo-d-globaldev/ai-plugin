@@ -52,15 +52,18 @@ One sentence: what the project is and who uses it.
 
 <!-- Read by the gdv-ai-kit skills (CONVENTIONS.md section 1). An argument on a command still wins. -->
 - mode: manual
-- intent-home: ./intent
+- intent-home: ./.ai-ledger/intent   # hub: repo → ../PROJECT-docs/intent
 - adapter: none
 - data-class: A
 - qc-signal: merge
 - tracker-comments: off
 - review-gate: block        # block | ask | off
 - qc-url:                    # QC environment, if any (a person may override it in AGENTS.local.md)
+- qc-repo:                   # a separate repo for test code, e.g. ../PROJECT-qc (git URL); empty = test automation is skipped
+- qc-automate: on            # on | off: $gdv-ai-kit:ship-test --run writes the missing automated tests (needs qc-repo)
+- tracker-project:           # project key(s) searched on the tracker, e.g. PROJ or PROJ, PROJ2
 - worklog: remind
-- ledger: off               # on: intents and work log on the ai/ledger branch, intent-home ./.ai-ledger/intent
+- hub: branch               # branch (the ai/ledger branch of this repo) | repo (a separate docs/ledger repo)
 # Model and effort per stage, MODEL/EFFORT (empty = the session's own); a person may override each in AGENTS.local.md. Optional:
 # - model-easy: sonnet/medium
 # - model-medium: sonnet/high

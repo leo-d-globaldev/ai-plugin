@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Work log for Codex (GDV AI-KIT, Codex target). Same records as the Claude scripts/work-log.py, written by this file
-alone: it imports nothing from the Claude plugin and the Claude plugin does not know it.
+alone; the only shared code is ledger.py, shipped next to it in the package (where the hub is, commit, push).
 
 CLI (skills call it):
   worklog_codex.py start <ID> --skill NAME     mark the start of work on ID in this session
@@ -13,8 +13,11 @@ Tokens: from the Codex session file (hook input transcript_path): the last cumul
 value at start. tokens is null when the file cannot be read or has no such event. Model: turn_context or the hook's
 model field. Effort: the `effort` of turn_context items when present (efforts stays empty otherwise). Role: AGENTS.local.md, else CLAUDE.local.md. Level: "- worklog: off|remind|strict" in the CLAUDE.md
 AI-KIT section (strict runs as remind: Codex edits arrive as apply_patch). Never blocks on an internal error.
-Local state is in .gdv/ (ignored), records in .ai/worklog/ (committed). Codex SessionEnd allows 1 to 3 s: no subprocess."""
-import glob, json, os, re, sys, time
+Local state is in .gdv/ (ignored). Records: with a hub (`- hub: branch|repo`, or the old `- ledger: on`) they go to the hub's
+.ai/worklog/ and are committed there at once (pushed when possible); a hub that is not here keeps them in
+.gdv/worklog-pending/ until the next stop that finds it. No hub (legacy layout): .ai/worklog/ of this repo, committed with
+the work. Codex SessionEnd allows 1 to 3 s: no subprocess, so its record waits in .gdv/worklog-pending/ too."""
+import contextlib, glob, json, os, re, shutil, sys, time
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -62,6 +65,103 @@ def level(root):
         return env
     lm = re.search(r"^-\s*worklog:\s*(off|remind|strict)\b", m.group(1), re.M | re.I)
     return lm.group(1).lower() if lm else "remind"
+
+
+def has_hub(root):
+    """The AI-KIT section names a hub; read from the file only (no subprocess, for the SessionEnd hook)."""
+    for name in ("CLAUDE.md", "AGENTS.md"):
+        try:
+            text = open(os.path.join(root, name), encoding="utf-8").read()
+        except OSError:
+            continue
+        m = re.search(r"^## AI-KIT\s*$(.*?)(?=^## |\Z)", text, re.S | re.M)
+        if m:
+            return bool(re.search(r"^-[ \t]*(?:hub:[ \t]*(?:branch|repo)|ledger:[ \t]*on)\b", m.group(1), re.M | re.I))
+    return False
+
+
+def ledger(root):
+    """(ledger module, main worktree) when the hub is reachable from here, else (None, None)."""
+    try:
+        sys.path.insert(0, HERE)
+        import ledger as L
+        r = L.main_root(root)
+        if not (L.enabled(r) and L.has_worktree(r)):
+            return None, None
+        why = L.busy(L.worktree(r))   # a record written into an unfinished merge is lost when it is aborted
+        if why:
+            print("worklog: hub: %s" % why, file=sys.stderr)
+        return (None, None) if why else (L, r)
+    except Exception as e:  # noqa: BLE001
+        print("worklog: hub not read: %s" % e, file=sys.stderr)
+        return None, None
+
+
+def main_checkout(root):
+    """The main worktree of ROOT, from the files git keeps (no subprocess): a linked worktree may be removed at any time."""
+    try:
+        d = open(os.path.join(root, ".git"), encoding="utf-8").read().split("gitdir:", 1)[1].strip()
+        d = os.path.normpath(os.path.join(root, d))
+        common = os.path.normpath(os.path.join(d, open(os.path.join(d, "commondir"), encoding="utf-8").read().strip()))
+        return os.path.dirname(common) if os.path.basename(common) == ".git" else root
+    except (OSError, IndexError):   # .git is a folder (the main checkout), or a layout we do not know
+        return root
+
+
+def pending_dir(root):
+    return os.path.join(main_checkout(root), ".gdv", "worklog-pending")
+
+
+def pending_dirs(root):
+    """The main checkout's folder, then this worktree's own (used only when the first cannot be written)."""
+    return list(dict.fromkeys([pending_dir(root), os.path.join(root, ".gdv", "worklog-pending")]))
+
+
+def flush_pending(L, lroot, root):
+    """Move records that waited for the hub into it; a different record under the same name is kept, never overwritten."""
+    moved, dst_root = [], os.path.join(L.worktree(lroot), ".ai", "worklog")
+    for pend in pending_dirs(root):
+        for dp, _, fs in os.walk(pend):
+            for fn in sorted(fs):
+                src = os.path.join(dp, fn)
+                dst = os.path.join(dst_root, os.path.relpath(src, pend))
+                try:
+                    if not os.path.exists(dst):
+                        os.makedirs(os.path.dirname(dst), exist_ok=True)
+                        shutil.copyfile(src, dst)
+                        moved.append(dst)
+                    elif open(dst, "rb").read() != open(src, "rb").read():
+                        continue
+                    os.remove(src)
+                except OSError:   # another stop moved it first, or the hub cannot be written: a later stop tries again
+                    continue
+    return moved
+
+
+def write_record(bases, name, r):
+    """Write the record under the first folder that takes it. Returns (path, that folder); ends the run when none does."""
+    err = None
+    for base in bases:
+        f = os.path.join(base, r["ended"][:7], name)
+        try:
+            os.makedirs(os.path.dirname(f), exist_ok=True)
+            with open(f, "w", encoding="utf-8") as fh:
+                json.dump(r, fh, indent=1)
+                fh.write("\n")
+            return f, base
+        except OSError as e:
+            err = e
+    sys.exit("worklog: the record of %s cannot be written, its log stays open: %s" % (r["id"], err))
+
+
+def to_hub(L, lroot, msg, files):
+    """Commit on the hub and try one push; a failure is said and never loses a file."""
+    with contextlib.redirect_stdout(sys.stderr):
+        try:
+            L.commit(lroot, msg, files)
+            L.push(lroot, tries=1, lock_wait=0, net=20)
+        except (SystemExit, Exception) as e:  # noqa: BLE001
+            print("worklog: record written, hub step not done: %s" % e)
 
 
 def role(root):
@@ -209,14 +309,16 @@ def stop(root, key, outcome="done", by="skill"):
          "session": o.get("session", ""), "plugin": "codex-" + version(), "measured": tokens is not None,
          "closed_by": by, "role": role(root), "repo": os.path.basename(root),
          "tokens_basis": "whole-session" if (o.get("rebased") or o.get("base") is None) else "since-start"}
-    del st["open"]
+    L, lroot = (None, None) if by == "hook" or not has_hub(root) else ledger(root)
+    bases = [os.path.join(L.worktree(lroot), ".ai", "worklog")] if L else []
+    bases += pending_dirs(root) if has_hub(root) else [os.path.join(root, ".ai", "worklog")]
+    f, base = write_record(bases, "%s-%s-%s.json" % (r["ended"].replace(":", "").replace("-", ""), key, r["skill"]), r)
+    del st["open"]   # only now: the record is on disk
     save(root, key, st)
-    d = os.path.join(root, ".ai", "worklog", r["ended"][:7])
-    os.makedirs(d, exist_ok=True)
-    f = os.path.join(d, "%s-%s-%s.json" % (r["ended"].replace(":", "").replace("-", ""), key, r["skill"]))
-    with open(f, "w", encoding="utf-8") as fh:
-        json.dump(r, fh, indent=1)
-        fh.write("\n")
+    if L and base == bases[0]:
+        to_hub(L, lroot, "docs(%s): work log %s run %s %s" % (key, r["skill"], r["run"], outcome), [f] + flush_pending(L, lroot, root))
+    elif has_hub(root) and by != "hook":
+        print("worklog: the hub cannot take the record now: it waits in %s until a later stop (see scripts/ledger.py status)" % base, file=sys.stderr)
     print("worklog: %s %s closed (%s), tokens %s -> %s" % (key, r["skill"], outcome, r["tokens_total"], os.path.relpath(f, root)))
     return r
 
@@ -245,8 +347,9 @@ def hook(mode):
                 if time.time() - os.path.getmtime(old) > 7 * 86400:
                     os.remove(old)
         note = ("AI-KIT work log (%s): each skill run on an intent starts with python3 <plugin>/scripts/worklog_codex.py "
-                "start <ID> --skill <name> and ends with stop; the record goes to .ai/worklog/ and is committed with the work."
-                % ("remind" if lvl == "strict" else lvl))
+                "start <ID> --skill <name> and ends with stop; the record goes to %s."
+                % ("remind" if lvl == "strict" else lvl,
+                   "the project hub by itself" if has_hub(root) else ".ai/worklog/ and is committed with the work"))
         opens = ["open: %s (%s, since %s)" % (k, o.get("skill"), o.get("started")) for k, o in open_logs(root)]
         if opens:
             note += "\nWork logs still open (stop them when their work is done):\n" + "\n".join(opens)
@@ -254,7 +357,10 @@ def hook(mode):
     elif mode == "session-end":
         for key, o in open_logs(root, sid):
             if o.get("sid_from") == "env":
-                stop(root, key, "auto-closed", by="hook")
+                try:
+                    stop(root, key, "auto-closed", by="hook")
+                except SystemExit as e:   # this one stays open; the others still close, and the hook never fails
+                    print(e, file=sys.stderr)
 
 
 def main(a):
@@ -283,7 +389,9 @@ def main(a):
         stop(root, key, opt("--outcome", "done"))
     else:
         tot, n = 0, 0
-        for f in glob.glob(os.path.join(glob.escape(root), ".ai", "worklog", "*", "*-%s-*.json" % key)):
+        L, lroot = ledger(root) if has_hub(root) else (None, None)
+        dirs = [os.path.join(L.worktree(lroot) if L else root, ".ai", "worklog")] + pending_dirs(root)
+        for f in [f for d in dirs for f in glob.glob(os.path.join(glob.escape(d), "*", "*-%s-*.json" % key))]:
             r = read_json(f)
             n += 1
             tot += r.get("tokens_total") or 0

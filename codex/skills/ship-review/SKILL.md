@@ -18,6 +18,8 @@ Every stop after `worklog_codex.py start` calls `worklog_codex.py stop <ID> --ou
    - `worklog_codex.py start <ID> --skill ship-review` (no ID → the branch name with `/` replaced by `-`).
 3. **Review in an independent run in this same folder** with `codex exec` (CONVENTIONS §6), so the verdict is not coloured by the author's reasoning. Its prompt holds: `REVIEW.md` of the repo (none → `../../templates/REVIEW.md`), the acceptance criteria and the plan, the repo path, the base, how to get the change (step 1), and the result file `.gdv/tmp/review-ID.md`. Add `-m MODEL` and `-c 'model_reasoning_effort="EFFORT"'` from `model-review` to its `codex exec` command (`python3 "../../scripts/kit-config.py" models`; CONVENTIONS §1 and §6) when set, and say in one line what you asked: `Review: model opus, effort high, from CLAUDE.md`, ending `not applied: REASON` when `codex exec` refuses it (run it again without the option); then go on. It reads the change and the files around it, runs no command that changes anything, and writes findings in this form; the `Verdict:` line is plain text at the start of a line, no markdown around it:
 
+   **KB** (when `python3 "../../scripts/kb.py" index` prints modules): the review prompt also holds `python3 "../../scripts/kb.py" modules-of --diff BASE` (the modules the change touches) and `python3 "../../scripts/kb.py" contract-of --diff BASE` (the contracts whose defining files changed). A touched contract whose consumer modules are not in the intent's `modules:` → an **Important** finding naming each consumer not considered. A changed path owned by no module (`(unowned)`) → a **Nit**: add it to the registry (a map change for the lead).
+
    ```
    Verdict: no-important | important
    Important:
@@ -33,7 +35,7 @@ Every stop after `worklog_codex.py start` calls `worklog_codex.py stop <ID> --ou
    - `important` → the developer fixes (back to the work, then `$gdv-ai-kit:ship-review` again) or accepts the findings explicitly; then the push gate **asks** a person and the lead decides.
 5. **Commit and record.** Uncommitted work and the developer says yes (manual), or the run comes from `$gdv-ai-kit:ship-build` step 8 with the developer's yes → commit it on the change branch (never the main branch): `feat|fix(ID): TITLE`. semi-auto with nobody answering → do not commit; record nothing, stop (`blocked`). The work started from `$gdv-ai-kit:ship-build`: the intent status and the `links.md` branch line are already written and go into this commit.
    - Then write `.gdv/reviews/<HEAD sha>.md`: a first line `Review of SHA on BRANCH, DATE, base BASE`, then the result. `.gdv/` must be in `.gitignore`; missing → tell the person (or `$gdv-ai-kit:ship-init`) to add it; do not edit `.gitignore` here.
-   - Append to `links.md`: `- repo: NAME · review: SHA · VERDICT · N important` (`ledger: on`: commit and push it on the ledger now, CONVENTIONS §2, Ledger mode). Committing it later (with the work-log record) needs no new review: the gate accepts documents committed after a reviewed commit.
+   - Append to `links.md`: `- repo: NAME · review: SHA · VERDICT · N important` (commit and push it on the hub now with `ledger.py commit` and `push`, CONVENTIONS §2, The hub; the legacy layout commits it with the work). Committing it later (with the work-log record) needs no new review: the gate accepts documents committed after a reviewed commit.
    - New code commits after the review → run `$gdv-ai-kit:ship-review` again; commits of intent and `.ai/` files only keep the review.
    - Give a 5-line summary to paste into the PR/MR description. Comment on the ticket only when asked or `tracker-comments: on`.
 6. `worklog_codex.py stop <ID> --outcome done` (`gate` when the verdict is `important`; `gate` means only that, so metrics can count first-pass reviews).
@@ -46,4 +48,4 @@ Every stop after `worklog_codex.py start` calls `worklog_codex.py stop <ID> --ou
 
 ## Helper skills
 
-When installed: `code-review` (or `engineering:code-review`) inside the review session for the Bugs and Security passes. Missing → run the passes as written.
+When the host has it: the built-in `code-review` inside the review session for the Bugs and Security passes. Missing → run the passes as written.

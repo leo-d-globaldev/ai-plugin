@@ -3,6 +3,11 @@
 # Read the project's CLAUDE.md (its AI-KIT section) as project instructions when there is no AGENTS.md.
 project_doc_fallback_filenames = ["CLAUDE.md"]
 
+# Only for a project with `hub: repo` (a separate docs/ledger repo next to the code): let the workspace-write sandbox write
+# to the hub folder. Absolute path, one per project. Put it in <repo>/.codex/config.toml or here.
+# [sandbox_workspace_write]
+# writable_roots = ["/ABSOLUTE/PATH/PROJECT-docs"]
+
 # The tracker connection, if the project uses one. Replace the URL; do not put a token here.
 # [mcp_servers.tracker]
 # url = "https://TRACKER.example.com/mcp"

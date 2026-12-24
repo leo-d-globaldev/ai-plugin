@@ -17,6 +17,7 @@ Read by $gdv-ai-kit:ship-review. The tech lead owns it. Keep it under one page: 
 ## Important vs nit
 
 - **Important:** would change a decision or break something. A criterion not met, a bug a user can hit, a security hole, a test changed only to pass, a change outside scope.
+- An Important bug names the input or situation that triggers it; cannot name one → it is a nit.
 - **Nit:** wording, naming, style, small simplification, anything a linter catches.
 - Unsure: it is a nit. Every finding has `file:line` and one sentence on why it matters. No location, no finding.
 - At most 5 nits; the rest are counted in one line.

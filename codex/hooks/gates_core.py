@@ -14,11 +14,14 @@ Gates:
   main-branch   push to main/master/develop, or a push from that branch -> ask
   force-push    git push --force / -f / --force-with-lease / +refspec -> ask
   delete-branch git branch -D, git push --delete, git push origin :branch -> ask
+  hub           the main branch of a hub repo (`hub: repo`, intent home inside it): same rules as ai/ledger
   ledger        the ai/ledger branch (intents and work log, scripts/ledger.py): a push that only sends it needs no
                 review and is not a main-branch push; a force push, +refspec, --delete or :ai/ledger aimed at it, or
                 git branch -d/-D ai/ledger -> deny (it is the one copy of the intents and records)
   production    deploy commands aimed at production (defaults below, plus bash_gates) -> ask
   protected     Edit/Write of a protected path (default: migrations, infra, CI files) -> ask
+  kb-delta      Edit/Write that sets an intent.md to `status: done` while the `## KB delta` of its spec.md is not
+                applied and the hub has a KB (kb/modules.yml) -> ask
   bugfix-lock   Edit/Write of a test file while .gdv/bugfix-lock.json exists -> ask
   tracker       MCP delete/archive tools, and status changes to Done/Closed/Resolved -> ask
 
@@ -149,6 +152,47 @@ def protected_check(tin, cwd, root, cfg):
     return False
 
 
+def edited_text(tin, before):
+    """The text of a file after an Edit, MultiEdit or Write."""
+    if "content" in tin:
+        return str(tin["content"])
+    for e in tin.get("edits") or [tin]:
+        old, new = str(e.get("old_string") or ""), str(e.get("new_string") or "")
+        if old:
+            before = before.replace(old, new, -1 if e.get("replace_all") else 1)
+    return before
+
+
+def intent_status(text):
+    """The `status:` of the front matter, or "" (a status line in the body is text)."""
+    fm = re.match(r"\ufeff?---[ \t]*\r?\n(.*?)^---", text, re.S | re.M)
+    m = re.search(r"^status:[ \t]*[\"']?([\w-]+)", fm.group(1), re.M) if fm else None
+    return m.group(1).lower() if m else ""
+
+
+def kb_delta_check(tin, cwd):
+    """An intent goes to done only when the knowledge base says what the change made true."""
+    path = os.path.join(cwd, tin.get("file_path") or "")
+    if os.path.basename(path) != "intent.md":
+        return False
+    folder = os.path.dirname(os.path.abspath(path))
+    spec = os.path.join(folder, "spec.md")
+    kb = os.path.join(os.path.dirname(os.path.dirname(folder)), "kb", "modules.yml")   # next to the intent home
+    if not (os.path.isfile(spec) and os.path.isfile(kb)):
+        return False
+    before = open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
+    if intent_status(before) == "done" or intent_status(edited_text(tin, before)) != "done":
+        return False
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+    import kb as KB   # only here: every other call stays free of it
+    if not KB.open_delta(open(spec, encoding="utf-8").read()):
+        return False
+    iid = os.path.basename(folder)
+    return out("ask", "kb-delta", f"{iid} has a KB delta that is not applied: the knowledge base would keep describing the "
+                                  f"system before this change. Run /ship-kb refresh {iid} first, or write `none` in the "
+                                  "`## KB delta` of its spec.md when the KB does not change.")
+
+
 VALUE_OPTS = ("-o", "--push-option", "--repo", "--receive-pack", "--exec")
 
 
@@ -232,6 +276,41 @@ def ledger_checks(args, cwd):
     return "only" if len(led) == len(targets) else None
 
 
+def hub_checks(args, cwd):
+    """The hub repo (its own CLAUDE.md says `hub: repo` and its intent home is inside it) holds documents only and is
+    written on its main branch, as ai/ledger is: "deny" for a rewrite or deletion of that branch, "only" for a push
+    of that branch alone (no review, not a main-branch ask), else None. A code repo that merely points at a hub
+    (its intent home resolves outside the repo) is not a hub repo."""
+    hk = ai_kit(cwd) or {}
+    if (hk.get("hub") or "").strip().lower() != "repo":
+        return None
+    top = git(cwd, "rev-parse", "--show-toplevel")
+    home = (hk.get("intent-home") or "").split(" ")[0].strip()
+    if not top or not home:
+        return None   # the hub's own CLAUDE.md names its intent home (create-hub writes it); unset is not a hub repo
+    top = os.path.realpath(top)
+    home = os.path.realpath(os.path.join(top, home))
+    if home != top and not home.startswith(top + os.sep):
+        return None   # the intent home is outside this repo: a code repo that points at a hub
+    cur = git(cwd, "rev-parse", "--abbrev-ref", "HEAD")
+    if not re.fullmatch(MAIN, cur or "-"):
+        return None
+    forced = any(re.fullmatch(r"--force(-with-lease)?(=.*)?|--force-if-includes", a) for a in args) or short_opt(args, "f")
+    if "--mirror" in args or (("--all" in args or "--branches" in args) and (forced or "--prune" in args)):
+        out("block", "hub", "This push can force-update or delete the main branch of the hub repo; push the branch by name.")
+        return "deny"
+    targets = push_targets(args, cur)
+    mains = [t for t in targets if re.fullmatch(MAIN, t[0])]
+    if not mains:
+        return None
+    delete = "--delete" in args or short_opt(args, "d") or any(t[2] for t in mains)
+    if forced or delete or any(t[1] for t in mains):
+        out("block", "hub", "The hub repo holds the only copy of the intents and work log records: its main branch is "
+                            "never force-pushed or deleted. Use scripts/ledger.py push (fetch, rebase, push).")
+        return "deny"
+    return "only" if len(mains) == len(targets) else None
+
+
 def push_checks(cmd, cwd, kit):
     """Every `git push` of the command is checked on its own (a ledger push first must not hide a second push),
     then a PR/MR creation."""
@@ -245,6 +324,8 @@ def push_checks(cmd, cwd, kit):
 
 def one_push(args, cwd, kit):
     led = ledger_checks(args, cwd) if args is not None else None
+    if led is None and args is not None:
+        led = hub_checks(args, cwd)
     if led == "deny":
         return True
     if led == "only":
@@ -283,7 +364,7 @@ def one_push(args, cwd, kit):
 
 
 def doc_prefixes(kit):
-    home = (kit.get("intent-home") or "./intent").strip()
+    home = (kit.get("intent-home") or "./intent").split()[0]
     prefixes = [".ai/"]
     if not home.startswith(".."):
         prefixes.append(os.path.normpath(home).replace(os.sep, "/").rstrip("/") + "/")
@@ -417,7 +498,7 @@ def pre(data):
         return
     cfg = extra_config(root)
     if tool in EDIT_TOOLS:
-        protected_check(tin, cwd, root, cfg)
+        protected_check(tin, cwd, root, cfg) or kb_delta_check(tin, cwd)
     elif tool == "Bash":
         bash_checks(str(tin.get("command", "")), cwd, kit, cfg)
     elif tool.startswith("mcp__"):

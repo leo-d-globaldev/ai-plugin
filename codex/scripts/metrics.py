@@ -198,9 +198,10 @@ def main():
         created.update(intent_created(a.intent_home))
     allwl = worklog(plain + ([a.intent_home] if plain and os.path.isdir(a.intent_home) else []))
     for r, lref in ledgers.items():
-        for i, t in intent_created(r, lref, "intent").items():
+        hubrepo = L.hub(L.main_root(r))["gitroot"]   # the hub repo: the code repo itself for a hub branch
+        for i, t in intent_created(hubrepo, lref, "intent").items():
             created[i] = min(t, created.get(i, t))
-        allwl += ledger_worklog(r, lref)
+        allwl += ledger_worklog(hubrepo, lref)
     every_merge = [(t, i, r) for r in repos for t, i in merges(r, a.branch)]
     merged = [m for m in every_merge if in_period(m[0], a)]
     lead = [(t - created[i]).total_seconds() / 3600 for t, i, _ in merged if i in created and t > created[i]]

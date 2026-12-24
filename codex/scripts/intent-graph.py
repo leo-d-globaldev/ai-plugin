@@ -23,6 +23,7 @@ from datetime import timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import ledger as L   # noqa: E402
+import kb as KB       # noqa: E402
 import metrics as M  # noqa: E402
 
 STATUSES = ["draft", "approved", "specified", "planned", "building", "review", "merged", "testing", "done"]
@@ -140,6 +141,47 @@ def plan_files(root, d):
     return out
 
 
+def kb_context(root):
+    """The approved KB registry of the project (modules.yml on the hub), or None: modules then come from the folders."""
+    try:
+        env = KB.Env(root)
+        if not env.kb:
+            return None
+        reg, err = KB.read_registry(env.kb)
+        if err or not reg["present"] or not reg["modules"] or not reg["approved"]:
+            return None
+        return {"env": env, "reg": reg, "repo": env.default_repo(reg)}
+    except Exception:  # noqa: BLE001  the graph never fails because of the KB
+        return None
+
+
+def kb_modules(ctx, root, iid, files, declared):
+    """({module: files}, from): the files of the intent's commits assigned to the KB modules that own them (a path no
+    module owns counts under (unowned), an ignored path under nothing), plus the modules the intent declares."""
+    reg, env = ctx["reg"], ctx["env"]
+    by_repo = {ctx["repo"]: set(files)}
+    for name in sorted({o["repo"] for m in reg["modules"] for o in m["owns"]} - {ctx["repo"]}):
+        path = env.repo_path(name)
+        if path and os.path.isdir(path) and os.path.realpath(path) != os.path.realpath(root):
+            by_repo[name] = intent_files(path, iid, [])
+    mods = {}
+    for repo, fs in by_repo.items():
+        for f in fs:
+            ow = KB.owners(reg, repo, f)
+            if ow:
+                for m in ow:
+                    mods[m] = mods.get(m, 0) + 1
+            elif not KB.ignored(reg, f):
+                mods["(unowned)"] = mods.get("(unowned)", 0) + 1
+    names = {m["name"] for m in reg["modules"]}
+    mfrom = "git" if mods else ""
+    for d in declared:
+        if d in names and d not in mods:
+            mods[d] = 1
+            mfrom = mfrom or "declared"
+    return dict(sorted(mods.items())), mfrom
+
+
 def to_modules(files, depth):
     mods = {}
     for f in files:
@@ -205,12 +247,13 @@ def find_cycle(nodes, edges):
 def build(root, home, depth, lref):
     repo_rel = os.path.relpath(home, root)
     skip = [repo_rel, ".ai", ".ai-ledger"] if not repo_rel.startswith("..") else [".ai", ".ai-ledger"]
+    kbc = kb_context(root)
     ids = {}
     for f in sorted(glob.glob(os.path.join(glob.escape(home), "*", "intent.md"))):
         ids[os.path.basename(os.path.dirname(f))] = f
     created = {}
     if lref:
-        created.update(M.intent_created(root, lref, "intent"))
+        created.update(M.intent_created(L.hub(root)["gitroot"], lref, "intent"))
     else:
         created.update(M.intent_created(home))
     merged_at = {}
@@ -219,7 +262,7 @@ def build(root, home, depth, lref):
     records = M.worklog([root])
     if lref:
         have = {(r["id"], r["ended"], r["skill"], r.get("session")) for r in records}
-        records += [r for r in M.ledger_worklog(root, lref) if (r["id"], r["ended"], r["skill"], r.get("session")) not in have]
+        records += [r for r in M.ledger_worklog(L.hub(root)["gitroot"], lref) if (r["id"], r["ended"], r["skill"], r.get("session")) not in have]
     records.sort(key=lambda r: (r["ended"], r["id"], r["skill"]))
     rw_idx, _, _ = M.rework_runs(records)
 
@@ -250,13 +293,14 @@ def build(root, home, depth, lref):
         t_created = min([t for t in [utc(created.get(iid))] + [h[1] for h in hist[:1]] +
                          [utc(r["started"]) for _, r in runs if r.get("started")] if t], default="")
         acts = [t for _, t in hist if t] + [utc(r["ended"]) for _, r in runs if r.get("ended")] + [utc(t_merge)]
+        kmods, kfrom = kb_modules(kbc, root, iid, files, as_list(fm.get("modules"))) if kbc else ({}, "")
         nodes[iid] = {
             "id": iid, "title": title_of(f, fm), "status": status,
             "owner": fm.get("owner", ""), "repos": as_list(fm.get("repos")), "source": fm.get("source", ""),
             "ticket": fm.get("ticket", ""), "approved": fm.get("approved", ""),
             "path": os.path.relpath(f, root), "branch": branch, "review": review,
             "files": [n for n in ("spec", "plan", "tests", "links") if os.path.isfile(os.path.join(d, n + ".md"))],
-            "modules": to_modules(files, depth), "modules_from": mfrom,
+            "modules": kmods if kbc else to_modules(files, depth), "modules_from": (kfrom or mfrom) if kbc else mfrom,
             "created": t_created, "last_activity": max([a for a in acts if a], default=t_created),
             "history": [{"status": s, "at": t} for s, t in hist],
             "stages": stages(runs),
@@ -300,6 +344,17 @@ def build(root, home, depth, lref):
         for a in range(len(ms)):
             for b in range(a + 1, len(ms)):
                 medges.setdefault((ms[a], ms[b]), []).append(n["id"])
+    if kbc:
+        stale, _ = KB.stale_scan(kbc["env"], kbc["reg"])
+        for m in kbc["reg"]["modules"]:
+            c = mnodes.setdefault(m["name"], {"id": m["name"], "intents": [], "files": 0})
+            c.update({"summary": m["summary"], "owner": m["owner"], "kb": True,
+                      "stale": sum(stale.get(m["name"], {}).values())})
+        kb_deps = sorted(({"from": m["name"], "to": d.get("module"), "style": d.get("style") or "sync"}
+                          for m in kbc["reg"]["modules"] for d in m["depends_on"] if d.get("module")),
+                         key=lambda e: (e["from"], e["to"]))
+    else:
+        kb_deps = []
     common_n = max(COMMON_MIN, -(-COMMON_SHARE * len(with_mods) // 100))
     for m in mnodes.values():
         m["common"] = len(with_mods) >= COMMON_MIN and len(m["intents"]) >= common_n \
@@ -354,7 +409,7 @@ def build(root, home, depth, lref):
     return {
         "version": 2, "intent_home": repo_rel, "module_depth": depth, "as_of": as_of,
         "nodes": [nodes[k] for k in sorted(nodes)], "edges": edges, "shared": shared,
-        "modules": {"nodes": [mnodes[k] for k in sorted(mnodes)], "edges": module_edges},
+        "modules": {"nodes": [mnodes[k] for k in sorted(mnodes)], "edges": module_edges, "deps": kb_deps}, "kb": bool(kbc),
         "metrics": metrics, "insights": insights(real, mnodes, shared, metrics, as_of),
         "problems": sorted(set(problems)),
     }
@@ -481,7 +536,7 @@ def resolve(args):
         return root, None, None, True
     if L.enabled(root):
         lref = L.ref(root)
-    home = args.home or os.path.join(root, kit.get("intent-home") or ("./.ai-ledger/intent" if L.enabled(root) else "./intent"))
+    home = args.home or L.hub(root)["intent_home"]
     return root, os.path.normpath(home), lref, False
 
 
@@ -671,7 +726,7 @@ const KP=[["Intents",M.intents,0,"var(--m0)","Intent folders in this intent home
  ["First-pass review",pct(M.first_pass_review),M.first_pass_review!=null&&M.first_pass_review<.5,"var(--m2)","Share of reviews with no Important finding the first time. Low means reviews often send work back."],
  ["Rework rate",pct(M.rework_rate),M.rework_rate!=null&&M.rework_rate>=.3,"var(--m3)","Share of build runs that came after a review with Important findings."],
  ["AI tokens",tok(M.tokens_total),0,"var(--m5)","Tokens used by all recorded skill runs."],["Tokens / merged",M.tokens_per_merged==null?"n/a":tok(M.tokens_per_merged),0,"var(--m5)","AI tokens spent per merged intent."],
- ["Modules",G.modules.nodes.length,0,"var(--m2)","Top-level folders changed by commits that name an intent ID."],["Skill runs",M.runs_total,0,"var(--m4)","Skill runs recorded in the work log."],["Active time",M.active_h_total+"h",0,"var(--m4)","Time the work log counts as active work."]];
+ ["Modules",G.modules.nodes.length,0,"var(--m2)",G.kb?"Semantic modules of the KB (kb/modules.yml), assigned from the files that commits naming an intent ID changed.":"Top-level folders changed by commits that name an intent ID."],["Skill runs",M.runs_total,0,"var(--m4)","Skill runs recorded in the work log."],["Active time",M.active_h_total+"h",0,"var(--m4)","Time the work log counts as active work."]];
 const KD=Object.fromEntries(KP.map(k=>[k[0],k]));
 function big(name){const [l,v,w,c,d]=KD[name];const k=el("div",{class:"k"+(w?" warn":""),tabindex:"0"},[el("b",{},[String(v)]),el("span",{},[l])]);k.style.setProperty("--c",c);tip(k,()=>[l,d]);return k}
 function stack(title,parts,total){const b=el("div",{class:"bar"}),k=el("div",{class:"keys"});
@@ -801,6 +856,9 @@ function showModule(id){const m=MBY[id],p=$("panel"),c=mcol(id);
  p.replaceChildren(el("div",{class:"ph"},[chip("module",c),el("code",{},[m.common?"common":""])]),el("h2",{},[id]),
   el("p",{class:"muted small"},[m.files+" files changed by "+m.intents.length+" intents"+(m.common?" · common: changed by most intents, so it is not counted as a link":"")]));
  p.append(sec("Intents",...m.intents.map(i=>{const b=BY[i]||{};const k=chip(i,col(b.status||"unknown"),b.status||"",()=>pick("i",i));return k})));
+ if(m.summary)p.append(el("p",{class:"small"},[m.summary+(m.owner?" · owner "+m.owner:"")+(m.stale?" · stale: "+m.stale+" commits since the card was verified":"")]));
+ const dp=(G.modules.deps||[]).filter(e=>e.from===id||e.to===id);
+ if(dp.length)p.append(sec("Depends on / used by",...dp.map(e=>{const o=e.from===id?e.to:e.from;return chip(o,mcol(o),(e.from===id?"depends on ":"used by ")+e.style,()=>pick("m",o))})));
  const co=G.modules.edges.filter(e=>e.from===id||e.to===id).sort((a,b)=>b.weight-a.weight);
  if(co.length)p.append(sec("Changed together with",...co.map(e=>{const o=e.from===id?e.to:e.from;return chip(o,mcol(o),e.weight+" shared",()=>pick("m",o))})))}
 function openPop(){$("ov").hidden=false;$("close").focus()}

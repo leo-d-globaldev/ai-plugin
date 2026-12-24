@@ -4,6 +4,8 @@ title: <one line>
 source: idea | ticket | signal | bug
 ticket: <PROJ-123, optional>
 repos: [<repo>, <repo>]
+modules: []           # KB modules this change touches (kb/modules.yml): $gdv-ai-kit:ship-spec fills it from the KB; $gdv-ai-kit:ship-intent may guess
+epic: ""              # key of the tracker EPIC this ticket belongs to, when there is one
 parent: ""            # child of a split intent: the parent ID
 depends-on: []        # intents whose merge this one needs first (a contract, an API)
 relates: []           # optional: related intents, no order

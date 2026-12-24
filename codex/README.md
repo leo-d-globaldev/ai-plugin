@@ -1,8 +1,8 @@
-# Codex target (0.3.0, for Codex CLI 0.169)
+# Codex target (0.6.0, for Codex CLI 0.169)
 
 > In this repo this folder is the built plugin (`out/` in the source repo): read `out/X` below as `X` here. `build.py`, `src/` and `evals/` are not published.
 
-The GDV AI-KIT for OpenAI Codex: the ten skills, the gates and the work log. `out/` is a complete Codex plugin named `gdv-ai-kit` (skills are called `$gdv-ai-kit:ship`, `$gdv-ai-kit:ship-build`): install it **instead of** the Claude plugin on a Codex machine, not next to it. It changes nothing in the Claude plugin and can be deleted alone (`rm -r targets/codex`).
+The GDV AI-KIT for OpenAI Codex: the ten skills, the gates and the work log. `out/` is a complete Codex plugin named `gdv-ai-kit` (skills are called `$gdv-ai-kit:ship-anything`, `$gdv-ai-kit:ship-build`): install it **instead of** the Claude plugin on a Codex machine, not next to it. It changes nothing in the Claude plugin and can be deleted alone (`rm -r targets/codex`).
 
 ## Why it exists
 
@@ -23,6 +23,7 @@ The gate logic is not copied by hand: `build.py` makes a read-only copy of `hook
 | `main-branch` | push to the main branch, or working on it | deny, token |
 | `delete-branch` | deleting a remote branch | deny, token |
 | `protected` | edit of migrations, infrastructure, CI (shell or `apply_patch`) | deny, token |
+| `kb-delta` | an intent set to `done` while the `## KB delta` of its spec is not applied (only with a KB) | deny, token |
 | `bugfix-lock` | edit of a locked test file during a bug fix | deny, token |
 | `tracker-done`, `tracker-delete` | closing or deleting a ticket through an MCP tool | deny, token |
 
@@ -63,7 +64,7 @@ Honest limit: Codex has no way to ask the person from a hook, so the model types
 
 ## Work log
 
-`out/scripts/worklog_codex.py` writes the same record as the Claude work log into `.ai/worklog/YYYY-MM/`, so `metrics.py` reads both. Differences: tokens and the model come from the Codex session file (`transcript_path`: last cumulative `total_token_usage` minus the value at start); `tokens` is `null` (and `tokens_total` too) when that file is unreadable; the plugin field reads `codex-VERSION`; `active_s` equals `elapsed_s`. `efforts` is the `effort` of the session file's `turn_context` items (a field of `TurnContextItem` in the Codex source; no real session file was available to confirm it, so the eval uses a synthetic line); empty when absent. `by_model` stays empty. `SessionEnd` closes logs left open (Codex allows 1 to 3 seconds; it runs no subprocess). A start whose session could not be identified (hooks not trusted) is left open instead of being closed by a guess. `worklog: strict` runs as `remind`: Codex edits arrive as `apply_patch`, which the work log does not intercept.
+`out/scripts/worklog_codex.py` writes the same record as the Claude work log into the hub's `.ai/worklog/YYYY-MM/` (committed there on stop; a hub that is not here, or a `SessionEnd` close, leaves it in `.gdv/worklog-pending/` until the next stop; a legacy project keeps `.ai/worklog/` of the repo), so `metrics.py` reads both. Differences: tokens and the model come from the Codex session file (`transcript_path`: last cumulative `total_token_usage` minus the value at start); `tokens` is `null` (and `tokens_total` too) when that file is unreadable; the plugin field reads `codex-VERSION`; `active_s` equals `elapsed_s`. `efforts` is the `effort` of the session file's `turn_context` items (a field of `TurnContextItem` in the Codex source; no real session file was available to confirm it, so the eval uses a synthetic line); empty when absent. `by_model` stays empty. `SessionEnd` closes logs left open (Codex allows 1 to 3 seconds; it runs no subprocess). A start whose session could not be identified (hooks not trusted) is left open instead of being closed by a guess. `worklog: strict` runs as `remind`: Codex edits arrive as `apply_patch`, which the work log does not intercept.
 
 ## Model and effort
 
@@ -96,3 +97,7 @@ Not verified live: that Codex resolves `../../` paths from an installed plugin a
 - 0.2.3: rebuilt on the Claude plugin 1.3.0 (personal `mode` and `qc-url` in `AGENTS.local.md`, shown in the copied skills and CONVENTIONS). Two gaps: Codex `ship-doctor` does not warn about an invalid local `mode` (the copied CONVENTIONS says it does), and Codex `ship-init` does not ask for `mode` or `qc-url` (it writes the role only). 
 - 0.2.4: the work log role regex no longer reads across lines (an empty `- role:` followed by `- mode: ...` returned the next line); ported from the Claude plugin 1.3.0 context hook.
 - 0.3.0: model and effort config (Claude plugin 1.4.0): `kit-config.py`, `-m` and `-c model_reasoning_effort` on the verifier and review `codex exec` runs, a question in `ship-init`, a check in `ship-doctor`, `efforts` in the work log when the session file has it; eval cases for each.
+- 0.4.0: the project hub and the knowledge base (Claude plugin 1.8.0 to 1.9.1): `ship-init` asks for the hub (`hub: branch|repo`) instead of creating `./intent`, offers the migration and the KB step; `ship-doctor` checks the hub, the intent graph and the KB; the work log writes to the hub; `writable_roots` in the config template for a hub repo; eval cases for each. Gaps: no Codex hook fetches or pushes the hub or prints the KB line at session start (run `ledger.py sync` and `ship-doctor`); the sandbox behaviour (`writable_roots`, approval for writes inside `.git`) was not run on a real Codex.
+- 0.4.1: gate `kb-delta` (Claude plugin 1.9.2): `apply_patch` that sets an intent to `done` with its KB delta not applied is denied until a person approves it.
+- 0.5.0: the reference files of the skills (Claude plugin 1.10.0: debugging, tests, interface design) and `THIRD_PARTY.md` are built into `out/`.
+- 0.6.0: test automation in a QC repo and search (Claude plugin 1.11.0): `hub-search.py`, `kit-config.py qc`, the new keys in `ship-init` and `ship-doctor`.

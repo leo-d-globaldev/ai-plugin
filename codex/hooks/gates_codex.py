@@ -55,6 +55,20 @@ def patch_paths(patch):
     return out
 
 
+def patch_edits(patch, path):
+    """The `status:` lines a patch changes in path, as the edit the core reads (an Edit, or a Write for a new file)."""
+    m = re.search(r"^\*\*\* (Add|Update) File: \"?" + re.escape(path) + r"\"?[ \t]*\n(.*?)(?=^\*\*\* (?:Add|Update|Delete|End) |\Z)",
+                  (patch or "").replace("\r\n", "\n"), re.S | re.M)
+    if not m:
+        return {}
+    lines = m.group(2).splitlines()
+    if m.group(1) == "Add":
+        return {"content": "\n".join(x[1:] for x in lines if x.startswith("+"))}
+    old = [x[1:] for x in lines if x.startswith("-status:")]
+    new = [x[1:] for x in lines if x.startswith("+status:")]
+    return {"edits": [{"old_string": a, "new_string": b} for a, b in zip(old, new)]} if old and new else {}
+
+
 def repo_root(core, cwd):
     return core.git(cwd, "rev-parse", "--show-toplevel") or cwd
 
@@ -91,7 +105,7 @@ def recently_approved(root, gate):
 
 def codex_names(text):
     """Claude slash command names in a gate reason become Codex skill names (a path such as skills/ship-review stays)."""
-    return re.sub(r"(?<![\w/.-])/ship-review\b", "$gdv-ai-kit:ship-review", text)
+    return re.sub(r"(?<![\w/.-])/(ship-review|ship-kb)\b", r"$gdv-ai-kit:\1", text)
 
 
 def deny(gate, reason):
@@ -110,7 +124,7 @@ def decide(core, data):
     command = str(tin.get("command", ""))
     tokens = record_tokens(root, command) if tool == "Bash" else []
     if tool == "apply_patch":
-        calls = [{"tool_name": "Edit", "tool_input": {"file_path": p}, "cwd": cwd} for p in patch_paths(command)]
+        calls = [{"tool_name": "Edit", "tool_input": {"file_path": p, **patch_edits(command, p)}, "cwd": cwd} for p in patch_paths(command)]
     else:
         calls = [data]
     for call in calls:

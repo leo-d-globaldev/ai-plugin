@@ -20,10 +20,11 @@ The fallback entry point. Most of the time the right skill loads by itself from 
    | intent approved, project needs a spec; "spec", "thiết kế", "phân tích" | `ship-spec` |
    | a ticket key to implement, "làm", "fix", "implement", "làm tiếp" on an intent in `approved`..`building` | `ship-build` |
    | "review", "push", "PR", "MR", an intent in `review` without a review of HEAD | `ship-review` |
-   | role QC, "test", "QC", "bug", an intent in `specified`, `merged` or `testing` | `ship-test` (no argument lists the work) |
+   | role QC, "test", "QC", "bug", "tìm ticket", "auto test", "automation" (`--find`, `--setup`), an intent in `specified`, `merged` or `testing` | `ship-test` (no argument lists the work) |
    | role lead: a plan waiting for its owner (`plan.md` with `approved: ""`), a review with `important` before a push, a lead task (system design, a spike) | that intent's owner runs `ship-build`; the lead's own task → `ship-build`; the MR/PR review is on the git provider |
    | role pm: "báo cáo", "số liệu", "metrics", "tiến độ" | no skill: run `python3 "../../scripts/metrics.py" --md` and `worklog_codex.py report --md`, and show the list of open intents with status |
    | a Sentry URL, an alert, a metric breach | `ship-maintain` (tell the person to type it: `$gdv-ai-kit:ship-maintain SIGNAL`) |
+   | "KB", "module", "bản đồ hệ thống", "tài liệu hệ thống", "khảo sát hệ thống", a stale or unapproved KB | `ship-kb` |
    | setup, "cài đặt", no `## AI-KIT` section | `ship-init` (tell the person to type `$gdv-ai-kit:ship-init`) |
    | "không chạy", errors from the kit | `ship-doctor` |
 
