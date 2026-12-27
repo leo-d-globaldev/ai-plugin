@@ -20,9 +20,9 @@ whatever branch the session is on; report and show read it there.
 Fields: id, skill, run, outcome, tokens, elapsed_s, active_s, models, efforts, by_model (tokens per model
 and effort level, read from each assistant message), subagents, started, ended, session,
 plugin, role (CLAUDE.local.md), repo. No names or emails, no secrets, never calls a tracker.
-Local state (open logs, sessions) stays in .gdv/ (ignored by git).
+Local state (open logs, sessions) stays in .ai-local/ (ignored by git; an old .gdv/ is still read, scripts/local_state.py).
 """
-import contextlib, glob, json, os, re, subprocess, sys, time
+import contextlib, glob, json, os, re, shutil, subprocess, sys, time
 from datetime import datetime, timezone
 
 GAP = 600
@@ -30,7 +30,7 @@ FIELDS = ("input", "output", "cache_write", "cache_read")
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import ledger as L  # noqa: E402
-WORK = os.path.join(".gdv", "work")
+import local_state as LS  # noqa: E402
 RECORDS = os.path.join(".ai", "worklog")
 # Claude names its transcript folder after the session folder, not the repo root; the hook passes it in GDV_SESSION_CWD
 SESSION_CWD = os.environ.get("GDV_SESSION_CWD") or os.getcwd()
@@ -39,7 +39,7 @@ SESSION_CWD = os.environ.get("GDV_SESSION_CWD") or os.getcwd()
 def repo_root(cwd):
     """The git top level of cwd (a session may run in a subfolder), else cwd."""
     try:
-        r = subprocess.run(["git", "-C", cwd, "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=5)
+        r = subprocess.run(["git", "-C", cwd, "rev-parse", "--show-toplevel"], capture_output=True, encoding="utf-8", errors="surrogateescape", timeout=5)
         return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else cwd
     except Exception:  # noqa: BLE001
         return cwd
@@ -69,11 +69,11 @@ def session_info():
     """(session id, transcript, source); source is "env" when the id is known, "guess" otherwise.
 
     Order: 1) the id Claude Code puts in the environment (CLAUDE_CODE_SESSION_ID), 2) that session's
-    file .gdv/sessions/ID.json written by the SessionStart hook, 3) .gdv/session.json = the last
+    file .ai-local/sessions/ID.json written by the SessionStart hook, 3) .ai-local/session.json = the last
     session that started in this folder (a guess when several sessions share the folder: warns),
     4) GDV_TRANSCRIPT, 5) the newest transcript of the folder.
     Only 1-2 are sure. 3-5 are guesses: any session started later in the folder (a side session, a
-    review session) rewrites .gdv/session.json, so a start recorded from it can name another session
+    review session) rewrites .ai-local/session.json, so a start recorded from it can name another session
     (seen 2026-11-13 with plugin 0.36.0, which had only 3: the open start then carried the side session's id, the side
     session's SessionEnd hook auto-closed it and the stop measured that session with 0 tokens).
     """
@@ -87,13 +87,13 @@ def session_info():
             hits = glob.glob(os.path.join(glob.escape(cfg), "projects", "*", sid + ".jsonl"))
             p = hits[0] if hits else ""
         if not p:
-            tp = _read_json(os.path.join(".gdv", "sessions", sid + ".json")).get("transcript_path", "")
+            tp = _read_json(LS.find(".", "sessions", sid + ".json")).get("transcript_path", "")
             p = tp if tp and os.path.isfile(tp) else ""
         if p:
             return sid, p, "env"
-    s = _read_json(os.path.join(".gdv", "session.json"))
+    s = _read_json(LS.find(".", "session.json"))
     if s.get("transcript_path") and os.path.isfile(s["transcript_path"]):
-        recent = [f for f in glob.glob(os.path.join(".gdv", "sessions", "*.json"))
+        recent = [f for f in LS.files(".", "sessions")
                   if time.time() - os.path.getmtime(f) < 86400]
         if len(recent) > 1:
             print("work-log: several sessions started in this folder and the calling session is unknown "
@@ -168,42 +168,79 @@ def key_ok(key):
     return key
 
 
-def state_path(key):
-    return os.path.join(WORK, key_ok(key) + ".json")
-
-
 def load(key):
-    try:
-        with open(state_path(key), encoding="utf-8") as fh:
-            return json.load(fh)
-    except (OSError, ValueError):
-        return {"key": key, "runs": 0}
+    return LS.log_state(".", key_ok(key) + ".json") or {"key": key, "runs": 0}
 
 
 def save(key, st):
-    os.makedirs(WORK, exist_ok=True)
-    with open(state_path(key), "w", encoding="utf-8") as fh:
+    with open(LS.path(".", "work", key_ok(key) + ".json"), "w", encoding="utf-8") as fh:
         json.dump(st, fh, indent=2)
 
 
 def ledger_root():
-    """The main worktree when the ledger is on and its worktree exists, else None (records stay in .ai/worklog/)."""
+    """The main worktree of the code repo when a hub is set and reachable (kind branch: its worktree exists; kind repo:
+    the hub repo is cloned on its main branch), else None (records stay in .ai/worklog/, or wait in
+    .ai-local/worklog-pending/ for a hub repo that is not cloned here)."""
     try:
         root = L.main_root(os.getcwd())
         if not L.enabled(root):
             return None
         if L.has_worktree(root):
             return root
-        print("work-log: ledger: on, but the worktree .ai-ledger/ is missing: run scripts/ledger.py init; "
-              "using .ai/worklog/ meanwhile", file=sys.stderr)
+        if L.hub(root)["kind"] == "repo":
+            print("work-log: the hub repo is not here or not on its main branch: the record waits in "
+                  ".ai-local/worklog-pending/ until the hub is back (scripts/ledger.py init)", file=sys.stderr)
+        else:
+            print("work-log: hub: branch, but the worktree .ai-ledger/ is missing: run scripts/ledger.py init; "
+                  "using .ai/worklog/ meanwhile", file=sys.stderr)
     except Exception as e:  # noqa: BLE001
         print(f"work-log: ledger not read: {e}", file=sys.stderr)
     return None
 
 
+def pending_root():
+    """The code repo whose .ai-local/worklog-pending/ holds the records, when the hub is a repo that is not reachable."""
+    try:
+        root = L.main_root(os.getcwd())
+        if L.hub(root)["kind"] == "repo" and not L.has_worktree(root):
+            return root
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
 def records_dir(lroot="unset"):
     lroot = ledger_root() if lroot == "unset" else lroot
-    return os.path.join(L.worktree(lroot), ".ai", "worklog") if lroot else RECORDS
+    if lroot:
+        return os.path.join(L.worktree(lroot), ".ai", "worklog")
+    p = pending_root()
+    return os.path.join(LS.ensure(p), "worklog-pending") if p else RECORDS
+
+
+def flush_pending(lroot):
+    """Move records that waited for the hub into it (never overwrites a record the hub already has)."""
+    dst_root = os.path.join(L.worktree(lroot), ".ai", "worklog")
+    moved = []
+    for pend, dp, fs in [(p, dp, fs) for p in LS.dirs(lroot, "worklog-pending") for dp, _, fs in os.walk(p)]:
+        for fn in sorted(fs):
+            src = os.path.join(dp, fn)
+            dst = os.path.join(dst_root, os.path.relpath(src, pend))
+            try:
+                if not os.path.exists(dst):
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    shutil.copyfile(src, dst)
+                    moved.append(dst)
+                elif open(dst, "rb").read() != open(src, "rb").read():
+                    continue   # a different record under the same name: keep it pending, never lose it
+                os.remove(src)
+            except OSError:   # another stop moved it first, or the hub cannot be written: a later stop tries again
+                continue
+    if moved:
+        with contextlib.redirect_stdout(sys.stderr):
+            try:
+                L.commit(lroot, "docs(worklog): records that waited for the hub", moved)
+            except SystemExit as e:
+                print(f"work-log: pending records copied, hub commit not done: {e}")
 
 
 def to_ledger(lroot, key, r, f):
@@ -219,8 +256,9 @@ def to_ledger(lroot, key, r, f):
 
 
 def records():
-    rs = []
-    for f in sorted(glob.glob(os.path.join(glob.escape(records_dir()), "*", "*.json"))):
+    rs, d, p = [], records_dir(), pending_root()
+    ds = LS.dirs(p, "worklog-pending") if p else [d]
+    for f in sorted(f for d in ds for f in glob.glob(os.path.join(glob.escape(d), "*", "*.json"))):
         r = _read_json(f)
         if r.get("id"):
             rs.append(r)
@@ -290,8 +328,6 @@ def stop(key, outcome="done", by="skill"):
          "by_model": by_model, "subagents": subs, "started": o["started"], "ended": utc(),
          "session": o.get("session", ""), "plugin": plugin_version(), "measured": measured,
          "closed_by": by, "role": role(), "repo": os.path.basename(os.getcwd())}
-    del st["open"]
-    save(key, st)
     lroot = ledger_root()
     d = os.path.join(records_dir(lroot), r["ended"][:7])
     os.makedirs(d, exist_ok=True)
@@ -299,7 +335,10 @@ def stop(key, outcome="done", by="skill"):
     with open(f, "w", encoding="utf-8") as fh:
         json.dump(r, fh, indent=1)
         fh.write("\n")
+    del st["open"]   # only now: when the record cannot be written, the log stays open for a later stop
+    save(key, st)
     if lroot:
+        flush_pending(lroot)
         to_ledger(lroot, key, r, f)
     r["_file"] = f
     return r
@@ -315,17 +354,14 @@ def tokens(r):
 
 
 def main(a):
-    os.chdir(repo_root(os.getcwd()))   # records and .gdv/ live at the repo root, whatever the session folder
+    sys.stdout.reconfigure(errors="backslashreplace")   # a sign the terminal encoding cannot show (cp1252)
+    os.chdir(repo_root(os.getcwd()))   # records and .ai-local/ live at the repo root, whatever the session folder
     if len(a) < 2 or a[1] not in ("start", "stop", "show", "pending", "report"):
         sys.exit(__doc__)
     cmd = a[1]
     if cmd == "pending":
         opens = []
-        for f in sorted(glob.glob(os.path.join(WORK, "*.json"))):
-            try:
-                st = json.load(open(f, encoding="utf-8"))
-            except (OSError, ValueError):
-                continue
+        for st in LS.log_states("."):
             if st.get("open"):
                 opens.append(f"open: {st['key']} ({st['open'].get('skill')}, since {st['open']['started']})")
         print("\n".join(opens) or "work-log: nothing open")
@@ -373,9 +409,8 @@ def main(a):
                   f"{sid[:8] or 'none'} as a guess: the SessionEnd hook will not auto-close it, and stop "
                   f"re-measures its own session when it knows it", file=sys.stderr)
         # CPA-130: a second open log in one session would count the same tokens and time on both items
-        for f in glob.glob(os.path.join(WORK, "*.json")):
-            o = _read_json(f).get("open")
-            other = os.path.basename(f)[:-len(".json")]
+        for w in LS.log_states("."):
+            o, other = w.get("open"), w["key"]
             if src == "env" and o and o.get("session") == sid and other != key:
                 sys.exit(f"work-log: this session already has {other} open; run `work-log.py stop {other}` "
                          f"first, so the same tokens and time are not counted on {key} too")

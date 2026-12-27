@@ -4,30 +4,32 @@
 Active only in a repo whose CLAUDE.md has a "## AI-KIT" section. Level from the line
 "- worklog: off|remind|strict" in that section, or the env var GDV_WORKLOG (wins); default remind.
 
-  session-start  saves session id + transcript path in .gdv/sessions/ID.json (one file per session)
-                 and in .gdv/session.json (the last session of the folder, fallback only);
+  session-start  saves session id + transcript path in .ai-local/sessions/ID.json (one file per session)
+                 and in .ai-local/session.json (the last session of the folder, fallback only);
                  scripts/work-log.py reads them; tells Claude about work logs still open.
   pre            before Edit/Write/MultiEdit/NotebookEdit: no open work log in this session ->
                  remind: let it through with a note to Claude; strict: deny, with the fix.
-                 Writes under .gdv/, .ai/ and .ai-ledger/ are always allowed.
+                 Writes under .ai-local/, .gdv/ (its old name), .ai/ and .ai-ledger/ are always allowed.
   session-end    closes the work logs this session left open (outcome auto-closed, closed_by=hook) so the time and tokens are not lost; the next session-start says
                  they are still recorded. Only starts that knew their session (sid_from=env): a start that
                  guessed it may carry another session's id, and closing it would end the caller's log.
-                 With "- ledger: on", then pushes the ledger when it has local commits (best effort, 45 s).
+                 With a hub, then pushes the hub when it has local commits (best effort, 45 s).
 
 Never blocks on an internal error. No third-party packages.
 """
-import glob, json, os, re, subprocess, sys, time
+import json, os, re, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WL = os.path.join(HERE, "..", "scripts", "work-log.py")
 LEDGER = os.path.join(HERE, "..", "scripts", "ledger.py")
+sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
+import local_state as LS  # noqa: E402
 
 
 def repo_root(cwd):
     """The git top level of cwd (a session may run in a subfolder), else cwd."""
     try:
-        r = subprocess.run(["git", "-C", cwd, "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=5)
+        r = subprocess.run(["git", "-C", cwd, "rev-parse", "--show-toplevel"], capture_output=True, encoding="utf-8", errors="surrogateescape", timeout=5)
         return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else cwd
     except Exception:  # noqa: BLE001
         return cwd
@@ -49,21 +51,17 @@ def level(cwd):
 
 
 def ledger_on(cwd):
+    """True when the project has a hub (`hub: branch|repo`, or the old `ledger: on`): records go to the hub."""
     try:
-        text = open(os.path.join(cwd, "CLAUDE.md"), encoding="utf-8").read()
-    except OSError:
+        import ledger as L
+        return L.enabled(L.main_root(cwd))
+    except Exception:  # noqa: BLE001
         return False
-    m = re.search(r"^## AI-KIT\s*$(.*?)(?=^## |\Z)", text, re.S | re.M)
-    return bool(m and re.search(r"^-\s*ledger:\s*on\b", m.group(1), re.M | re.I))
 
 
 def open_logs(cwd, session=None):
     out = []
-    for f in glob.glob(os.path.join(glob.escape(cwd), ".gdv", "work", "*.json")):
-        try:
-            st = json.load(open(f, encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
+    for st in LS.log_states(cwd):
         o = st.get("open")
         if o and (session is None or o.get("session") == session):
             out.append((st["key"], o))
@@ -77,7 +75,7 @@ def emit(obj):
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
     try:
-        data = json.load(sys.stdin)
+        data = json.load(sys.stdin.buffer)   # bytes: the host writes UTF-8 whatever the system encoding is
     except ValueError:
         data = {}
     session_cwd = data.get("cwd") or os.getcwd()
@@ -88,16 +86,13 @@ def main():
         return
     sid = data.get("session_id", "")
     if mode == "session-start":
-        os.makedirs(os.path.join(cwd, ".gdv"), exist_ok=True)
         rec = {"session_id": sid, "transcript_path": data.get("transcript_path", "")}
-        with open(os.path.join(cwd, ".gdv", "session.json"), "w", encoding="utf-8") as fh:
+        with open(LS.path(cwd, "session.json"), "w", encoding="utf-8") as fh:
             json.dump(rec, fh)  # last session of the folder: fallback only (CPA-128)
         if re.fullmatch(r"[A-Za-z0-9_-]+", sid):
-            sd = os.path.join(cwd, ".gdv", "sessions")
-            os.makedirs(sd, exist_ok=True)
-            with open(os.path.join(sd, sid + ".json"), "w", encoding="utf-8") as fh:
+            with open(LS.path(cwd, "sessions", sid + ".json"), "w", encoding="utf-8") as fh:
                 json.dump(rec, fh)
-            for old in glob.glob(os.path.join(glob.escape(sd), "*.json")):
+            for old in LS.files(cwd, "sessions"):
                 if time.time() - os.path.getmtime(old) > 7 * 86400:
                     os.remove(old)
         try:
@@ -107,7 +102,7 @@ def main():
             pend = ""
         note = (f"AI-KIT work log ({lvl}): each skill run on an intent starts with "
                 f"python3 \"${{CLAUDE_PLUGIN_ROOT}}/scripts/work-log.py\" start <ID> --skill <name> and ends with stop; "
-                + ("the record is committed on the ai/ledger branch (.ai-ledger/.ai/worklog/) by work-log.py itself."
+                + ("the record goes to the hub (.ai/worklog/ of the ledger branch or the docs repo) and work-log.py commits it there itself."
                    if ledger_on(cwd) else "the record goes to .ai/worklog/ and is committed with the work."))
         if pend and not pend.startswith("work-log: nothing"):
             note += "\nWork logs still open (stop them when their work is done):\n" + pend
@@ -134,7 +129,7 @@ def main():
     tool = data.get("tool_name", "")
     ti = data.get("tool_input") or {}
     path = str(ti.get("file_path") or ti.get("notebook_path") or "")
-    if re.search(r"(^|[\\/])\.(gdv|ai|ai-ledger)[\\/]", path):
+    if re.search(r"(^|[\\/])\.(ai-local|gdv|ai|ai-ledger)[\\/]", path):
         return
     if open_logs(cwd, sid):
         return

@@ -39,7 +39,7 @@ import ledger as L  # noqa: E402
 
 def git(repo, *args):
     try:
-        r = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, timeout=60)
+        r = subprocess.run(["git", "-C", repo, *args], capture_output=True, encoding="utf-8", errors="surrogateescape", timeout=60)
     except (OSError, subprocess.SubprocessError):
         return ""
     return r.stdout if r.returncode == 0 else ""
@@ -174,6 +174,8 @@ def rework_runs(records):
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):   # a name the terminal encoding cannot show must not stop the work
+        stream.reconfigure(errors="backslashreplace")
     ap = argparse.ArgumentParser()
     ap.add_argument("--since"); ap.add_argument("--until")
     ap.add_argument("--repo", action="append", default=[])
@@ -198,9 +200,10 @@ def main():
         created.update(intent_created(a.intent_home))
     allwl = worklog(plain + ([a.intent_home] if plain and os.path.isdir(a.intent_home) else []))
     for r, lref in ledgers.items():
-        for i, t in intent_created(r, lref, "intent").items():
+        hubrepo = L.hub(L.main_root(r))["gitroot"]   # the hub repo: the code repo itself for a hub branch
+        for i, t in intent_created(hubrepo, lref, "intent").items():
             created[i] = min(t, created.get(i, t))
-        allwl += ledger_worklog(r, lref)
+        allwl += ledger_worklog(hubrepo, lref)
     every_merge = [(t, i, r) for r in repos for t, i in merges(r, a.branch)]
     merged = [m for m in every_merge if in_period(m[0], a)]
     lead = [(t - created[i]).total_seconds() / 3600 for t, i, _ in merged if i in created and t > created[i]]

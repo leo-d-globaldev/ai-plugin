@@ -23,7 +23,7 @@ def section(path, name):
 
 def top(cwd, *args):
     try:
-        r = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, timeout=5)
+        r = subprocess.run(["git", "-C", cwd, *args], capture_output=True, encoding="utf-8", errors="surrogateescape", timeout=5)
         return r.stdout.strip() if r.returncode == 0 else ""
     except Exception:  # noqa: BLE001
         return ""
@@ -31,7 +31,7 @@ def top(cwd, *args):
 
 def main():
     try:
-        data = json.load(sys.stdin)
+        data = json.load(sys.stdin.buffer)   # bytes: the host writes UTF-8 whatever the system encoding is
     except ValueError:
         return
     ti = data.get("tool_input") or {}
@@ -43,13 +43,15 @@ def main():
     kit = section(os.path.join(root, "CLAUDE.md"), "AI-KIT")
     if kit is None or kit.get("data-class", "").strip().upper() == "C":
         return
-    ledger = (kit.get("ledger") or "").strip().lower() == "on"
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+    import ledger as L
+    ledger = L.enabled(root)
     if ledger:   # a worktree session: the ledger lives under the main worktree
         common = top(cwd, "rev-parse", "--git-common-dir")
         common = os.path.normpath(os.path.join(cwd, common)) if common else ""
         if os.path.basename(common) == ".git":
             root = os.path.dirname(common)
-    home = os.path.realpath(os.path.join(root, kit.get("intent-home") or ("./.ai-ledger/intent" if ledger else "./intent")))
+    home = os.path.realpath(L.hub(root)["intent_home"])
     real = os.path.realpath(fp)
     rel = os.path.relpath(real, home)
     if rel.startswith("..") or len(rel.split(os.sep)) != 2:

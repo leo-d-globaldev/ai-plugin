@@ -7,19 +7,19 @@ qc: <name>
 
 # Tests: <title>
 
-<!-- Written by /ship-test --plan from the Acceptance of spec.md (or intent.md / the ticket). QC owns it. Automated cases point at their test file; manual cases keep their steps here. -->
+<!-- Written by /ship-test --plan from the Acceptance of spec.md (or intent.md / the ticket). QC owns it. Type is `e2e` (automated), `e2e, regression` (runs on every release) or `manual: REASON` (why a machine cannot check it). An e2e case says `to write` until /ship-test --run writes its test, then names it as QC-REPO:PATH; keep the steps in the cell when nobody will automate it. -->
 
 ## Cases
 
 | # | Acceptance | Type | Steps / test file | Data | Expected |
 |---|---|---|---|---|---|
-| T1 | A1 | e2e | `<tests/e2e/claim_status.spec.ts>` | <...> | <...> |
-| T2 | A2 | manual | 1. <...> 2. <...> | <...> | <...> |
+| T1 | A1 | e2e | to write: 1. <...> 2. <...> | <...> | <...> |
+| T2 | A2 | manual: <reason> | 1. <...> 2. <...> | <...> | <...> |
 
 ## Runs
 
-<!-- One block per run, newest first. /ship-test --run appends it. -->
-### Run <YYYY-MM-DD HH:MM> on <commit sha | environment>
+<!-- One block per run, newest first. /ship-test --run adds it. Note: automated or by hand, and what was seen. -->
+### Run <YYYY-MM-DD HH:MM> on <commit sha | environment> · tests: <QC-repo branch, or by hand>
 
 | Case | Result | Note |
 |---|---|---|

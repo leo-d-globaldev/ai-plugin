@@ -3,22 +3,27 @@
 
 PreToolUse hook. Active only in a repo whose CLAUDE.md has a "## AI-KIT" section (the plugin may be
 installed for repos that do not use the kit), except the bug-fix lock, which is active whenever
-.gdv/bugfix-lock.json exists.
+.ai-local/bugfix-lock.json exists.
+
+The folder .ai-local/ was .gdv/ up to 1.12.0; a lock or a review in the old folder still counts, for one release.
 
 Gates:
   review        git push (each pushed branch commit) / gh pr create / glab mr create (HEAD) with no
-                .gdv/reviews/<sha>.md; a push whose changes are only under the intent home and .ai/ is exempt
+                review file <sha>.md: in reviews/ of an intent folder, or .ai-local/reviews/; a push whose changes are only under the intent home and .ai/ is exempt
                 (written by /ship-review): block (default) or ask, per "review-gate: block|ask|off";
                 a recorded review whose verdict is "important" -> ask.
   main-branch   push to main/master/develop, or a push from that branch -> ask
   force-push    git push --force / -f / --force-with-lease / +refspec -> ask
   delete-branch git branch -D, git push --delete, git push origin :branch -> ask
+  hub           the main branch of a hub repo (`hub: repo`, intent home inside it): same rules as ai/ledger
   ledger        the ai/ledger branch (intents and work log, scripts/ledger.py): a push that only sends it needs no
                 review and is not a main-branch push; a force push, +refspec, --delete or :ai/ledger aimed at it, or
                 git branch -d/-D ai/ledger -> deny (it is the one copy of the intents and records)
   production    deploy commands aimed at production (defaults below, plus bash_gates) -> ask
   protected     Edit/Write of a protected path (default: migrations, infra, CI files) -> ask
-  bugfix-lock   Edit/Write of a test file while .gdv/bugfix-lock.json exists -> ask
+  kb-delta      Edit/Write that sets an intent.md to `status: done` while the `## KB delta` of its spec.md is not
+                applied and the hub has a KB (kb/modules.yml) -> ask
+  bugfix-lock   Edit/Write of a test file while .ai-local/bugfix-lock.json exists -> ask
   tracker       MCP delete/archive tools, and status changes to Done/Closed/Resolved -> ask
 
 "ask" shows a permission prompt to the person; with no person (claude -p, CI) Claude Code treats it
@@ -45,6 +50,7 @@ DEFAULT_BASH = [
 TEST_RE = r"(^|/)(tests?|__tests__|spec|specs|e2e)/|(^|/)test_[^/]*$|_test\.[A-Za-z0-9]+$|\.(test|spec)\.[A-Za-z0-9]+$"
 MAIN = r"(main|master|develop|trunk)"
 LEDGER = "ai/ledger"
+LOCAL = (".ai-local", ".gdv")   # the folder of scripts/local_state.py and its old name; this file is also used alone
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 
 
@@ -75,12 +81,17 @@ def ai_kit(cwd):
     return None
 
 
-def git(cwd, *args):
+def git_text(cwd, *args):
+    """The output of a git command, or None when it failed. Read as UTF-8 whatever the system encoding is (Windows: cp1252)."""
     try:
-        r = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, timeout=5)
-        return r.stdout.strip() if r.returncode == 0 else ""
+        r = subprocess.run(["git", "-C", cwd, *args], capture_output=True, encoding="utf-8", errors="replace", timeout=5)
+        return r.stdout.strip() if r.returncode == 0 else None
     except Exception:  # noqa: BLE001
-        return ""
+        return None
+
+
+def git(cwd, *args):
+    return git_text(cwd, *args) or ""
 
 
 def extra_config(root):
@@ -117,8 +128,11 @@ def rel(path, cwd, root):
 
 def lock_check(tin, cwd, root):
     path = tin.get("file_path") or tin.get("notebook_path")
-    lock_file = os.path.join(root, ".gdv", "bugfix-lock.json")
-    if not path or not os.path.isfile(lock_file):
+    return bool(path) and any(one_lock(os.path.join(root, d, "bugfix-lock.json"), path, cwd, root) for d in LOCAL)
+
+
+def one_lock(lock_file, path, cwd, root):
+    if not os.path.isfile(lock_file):
         return False
     try:
         lock = json.load(open(lock_file, encoding="utf-8"))
@@ -126,7 +140,7 @@ def lock_check(tin, cwd, root):
         print(f"gates: cannot read {lock_file}: {e}", file=sys.stderr)
         return False
     r = rel(path, cwd, root)
-    if r == ".gdv/bugfix-lock.json":
+    if r in [d + "/bugfix-lock.json" for d in LOCAL]:
         return False
     if r in (lock.get("test_files") or []) or re.search(lock.get("test_regex") or TEST_RE, r):
         return out("ask", "bugfix-lock",
@@ -146,6 +160,54 @@ def protected_check(tin, cwd, root, cfg):
             return out("ask", "protected", f"{r} is a protected path ({g}): migrations, infrastructure and CI "
                                            "changes need a person's approval.")
     return False
+
+
+def edited_text(tin, before):
+    """The text of a file after an Edit, MultiEdit or Write."""
+    if "content" in tin:
+        return str(tin["content"])
+    for e in tin.get("edits") or [tin]:
+        old, new = str(e.get("old_string") or ""), str(e.get("new_string") or "")
+        if old:
+            before = before.replace(old, new, -1 if e.get("replace_all") else 1)
+    return before
+
+
+def intent_status(text):
+    """The `status:` of the front matter, or "" (a status line in the body is text)."""
+    fm = re.match(r"\ufeff?---[ \t]*\r?\n(.*?)^---", text, re.S | re.M)
+    m = re.search(r"^status:[ \t]*[\"']?([\w-]+)", fm.group(1), re.M) if fm else None
+    return m.group(1).lower() if m else ""
+
+
+def kb_delta_check(tin, cwd):
+    """An intent goes to done only when the knowledge base says what the change made true."""
+    path = os.path.join(cwd, tin.get("file_path") or "")
+    if os.path.basename(path) != "intent.md":
+        return False
+    folder = os.path.dirname(os.path.abspath(path))
+    spec = os.path.join(folder, "spec.md")
+    kb = os.path.join(os.path.dirname(os.path.dirname(folder)), "kb", "modules.yml")   # next to the intent home
+    if not (os.path.isfile(spec) and os.path.isfile(kb)):
+        return False
+    before = open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
+    if intent_status(before) == "done" or intent_status(edited_text(tin, before)) != "done":
+        return False
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+    iid = os.path.basename(folder)
+    text = open(spec, encoding="utf-8", errors="replace").read()
+    try:
+        import kb as KB   # only here: every other call stays free of it
+    except Exception as e:  # noqa: BLE001  hooks/ copied without scripts/: a gate that cannot check asks
+        if not re.search(r"^##\s+KB delta\s*$", text, re.M):
+            return False
+        return out("ask", "kb-delta", f"{iid} has a `## KB delta` and this copy of the hooks cannot read whether it is applied "
+                                      f"(scripts/kb.py: {e}). Check in its spec.md that the delta is applied or `none`.")
+    if not KB.open_delta(text):
+        return False
+    return out("ask", "kb-delta", f"{iid} has a KB delta that is not applied: the knowledge base would keep describing the "
+                                  f"system before this change. Run /ship-kb refresh {iid} first, or write `none` in the "
+                                  "`## KB delta` of its spec.md when the KB does not change.")
 
 
 VALUE_OPTS = ("-o", "--push-option", "--repo", "--receive-pack", "--exec")
@@ -231,6 +293,41 @@ def ledger_checks(args, cwd):
     return "only" if len(led) == len(targets) else None
 
 
+def hub_checks(args, cwd):
+    """The hub repo (its own CLAUDE.md says `hub: repo` and its intent home is inside it) holds documents only and is
+    written on its main branch, as ai/ledger is: "deny" for a rewrite or deletion of that branch, "only" for a push
+    of that branch alone (no review, not a main-branch ask), else None. A code repo that merely points at a hub
+    (its intent home resolves outside the repo) is not a hub repo."""
+    hk = ai_kit(cwd) or {}
+    if (hk.get("hub") or "").strip().lower() != "repo":
+        return None
+    top = git(cwd, "rev-parse", "--show-toplevel")
+    home = (hk.get("intent-home") or "").split(" ")[0].strip()
+    if not top or not home:
+        return None   # the hub's own CLAUDE.md names its intent home (create-hub writes it); unset is not a hub repo
+    top = os.path.realpath(top)
+    home = os.path.realpath(os.path.join(top, home))
+    if home != top and not home.startswith(top + os.sep):
+        return None   # the intent home is outside this repo: a code repo that points at a hub
+    cur = git(cwd, "rev-parse", "--abbrev-ref", "HEAD")
+    if not re.fullmatch(MAIN, cur or "-"):
+        return None
+    forced = any(re.fullmatch(r"--force(-with-lease)?(=.*)?|--force-if-includes", a) for a in args) or short_opt(args, "f")
+    if "--mirror" in args or (("--all" in args or "--branches" in args) and (forced or "--prune" in args)):
+        out("block", "hub", "This push can force-update or delete the main branch of the hub repo; push the branch by name.")
+        return "deny"
+    targets = push_targets(args, cur)
+    mains = [t for t in targets if re.fullmatch(MAIN, t[0])]
+    if not mains:
+        return None
+    delete = "--delete" in args or short_opt(args, "d") or any(t[2] for t in mains)
+    if forced or delete or any(t[1] for t in mains):
+        out("block", "hub", "The hub repo holds the only copy of the intents and work log records: its main branch is "
+                            "never force-pushed or deleted. Use scripts/ledger.py push (fetch, rebase, push).")
+        return "deny"
+    return "only" if len(mains) == len(targets) else None
+
+
 def push_checks(cmd, cwd, kit):
     """Every `git push` of the command is checked on its own (a ledger push first must not hide a second push),
     then a PR/MR creation."""
@@ -244,6 +341,8 @@ def push_checks(cmd, cwd, kit):
 
 def one_push(args, cwd, kit):
     led = ledger_checks(args, cwd) if args is not None else None
+    if led is None and args is not None:
+        led = hub_checks(args, cwd)
     if led == "deny":
         return True
     if led == "only":
@@ -265,24 +364,21 @@ def one_push(args, cwd, kit):
     for name, sha in pushed_commits(args, cwd) if args is not None else [("HEAD", git(cwd, "rev-parse", "HEAD"))]:
         if not sha or docs_only(cwd, sha, kit) or is_ledger(cwd, name):
             continue
-        review = review_for(cwd, root, sha, kit)
-        if not review:
+        reviews = review_for(cwd, root, sha, kit)
+        if not reviews:
             return out("ask" if mode == "ask" else "block", "review",
-                       f"{name} ({sha[:8]}) has no AI review. Run /ship-review on it first (it records "
-                       f".gdv/reviews/{sha[:8]}...md), then push again. Code committed after a review needs a new "
-                       "review; intent and .ai/ files committed after it do not.")
-        try:
-            verdict = re.search(r"^Verdict:\s*(\S+)", open(review, encoding="utf-8").read(), re.M | re.I)
-        except OSError:
-            verdict = None
-        if verdict and verdict.group(1).lower().startswith("important"):
+                       f"{name} ({sha[:8]}) has no AI review here. Run /ship-review on it first (it records "
+                       f"reviews/{sha[:8]}...md with the intent), then push again. Reviewed on another machine: run "
+                       "scripts/ledger.py sync first. Code committed after a review needs a new review; intent and .ai/ "
+                       "files committed after it do not.")
+        if any(is_important(t) for t in reviews):
             return out("ask", "review", f"The review of {name} ({sha[:8]}) has Important findings. The Dev lead "
                                         "decides whether this push goes ahead.")
     return False
 
 
 def doc_prefixes(kit):
-    home = (kit.get("intent-home") or "./intent").strip()
+    home = (kit.get("intent-home") or "./intent").split()[0]
     prefixes = [".ai/"]
     if not home.startswith(".."):
         prefixes.append(os.path.normpath(home).replace(os.sep, "/").rstrip("/") + "/")
@@ -296,18 +392,66 @@ def only_docs(cwd, base, sha, kit):
     return bool(files) and all(any(f.startswith(p) for p in pre) for f in files)
 
 
+def is_important(text):
+    verdict = re.search(r"^Verdict:\s*(\S+)", text, re.M | re.I)
+    return bool(verdict) and verdict.group(1).lower().startswith("important")
+
+
+def intent_home(kit):
+    on_branch = (kit.get("hub") or "").strip().lower() == "branch" or (kit.get("ledger") or "").strip().lower() == "on"
+    return (kit.get("intent-home") or ("./.ai-ledger/intent" if on_branch else "./intent")).split()[0]
+
+
+def review_dirs(cwd, root, kit):
+    """The folders that hold review files: reviews/ of each intent folder (the intent home is relative to this
+    checkout, or to the main one when this is a linked worktree: .ai-ledger/ and a hub repo are next to that one),
+    then the local folder and its old name."""
+    dirs = []
+    for h in dict.fromkeys(os.path.realpath(os.path.join(b, intent_home(kit))) for b in (root, main_root(cwd)) if b):
+        try:
+            dirs += [os.path.join(h, i, "reviews") for i in sorted(os.listdir(h))]
+        except OSError:
+            continue
+    return dirs + [os.path.join(root, d, "reviews") for d in LOCAL]
+
+
+def committed_reviews(cwd, sha, kit):
+    """{reviewed commit: [path]} of the review files in the tree of SHA: with no hub they are committed on the branch
+    they are about, which need not be the one checked out."""
+    home = os.path.normpath(intent_home(kit)).replace(os.sep, "/")
+    found = {}
+    if not home.startswith(("..", "/")):
+        for f in git(cwd, "-c", "core.quotePath=off", "ls-tree", "-r", "--full-tree", "--name-only", sha, "--", home).splitlines():
+            m = re.search(r"/reviews/([0-9a-f]{40,64})\.md$", f)
+            if m:
+                found.setdefault(m.group(1), []).append(f)
+    return found
+
+
 def review_for(cwd, root, sha, kit):
-    """The review file of sha, or of its nearest reviewed ancestor when only documents (intent home, .ai/:
-    status, links.md, work-log records) were committed since that review. None when there is none."""
-    def path(c):
-        f = os.path.join(root, ".gdv", "reviews", c + ".md")
-        return f if os.path.isfile(f) else None
-    if path(sha):
-        return path(sha)
+    """The texts of the reviews of sha, or of its nearest reviewed ancestor when only documents (intent home, .ai/:
+    status, links.md, work-log records) were committed since that review. Empty when there is none. A commit reviewed
+    in more than one place (an old and a new folder) gives them all: one that says important is enough to ask."""
+    dirs, tree = [d for d in review_dirs(cwd, root, kit) if os.path.isdir(d)], committed_reviews(cwd, sha, kit)
+
+    unread = "Verdict: important (the file cannot be read)"   # its verdict is not known: ask
+
+    def texts(c):
+        res = [git_text(cwd, "show", f"{sha}:{f}") for f in tree.get(c, [])]
+        res = [unread if t is None else t for t in res]
+        for f in (os.path.join(d, c + ".md") for d in dirs):
+            if os.path.isfile(f):
+                try:
+                    res.append(open(f, encoding="utf-8", errors="replace").read())
+                except OSError:
+                    res.append(unread)
+        return res
+    if texts(sha):
+        return texts(sha)
     for anc in git(cwd, "rev-list", "--first-parent", "--max-count=50", sha).splitlines()[1:]:
-        if path(anc):
-            return path(anc) if only_docs(cwd, anc, sha, kit) else None
-    return None
+        if texts(anc):
+            return texts(anc) if only_docs(cwd, anc, sha, kit) else []
+    return []
 
 
 def docs_only(cwd, sha, kit):
@@ -416,7 +560,7 @@ def pre(data):
         return
     cfg = extra_config(root)
     if tool in EDIT_TOOLS:
-        protected_check(tin, cwd, root, cfg)
+        protected_check(tin, cwd, root, cfg) or kb_delta_check(tin, cwd)
     elif tool == "Bash":
         bash_checks(str(tin.get("command", "")), cwd, kit, cfg)
     elif tool.startswith("mcp__"):
@@ -425,7 +569,7 @@ def pre(data):
 
 def main():
     try:
-        data = json.load(sys.stdin)
+        data = json.load(sys.stdin.buffer)   # bytes: the host writes UTF-8 whatever the system encoding is
     except Exception:  # noqa: BLE001
         return 0
     try:

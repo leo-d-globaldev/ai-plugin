@@ -1,7 +1,7 @@
 #!/bin/sh
 # GDV AI-KIT review gate for pushes made outside Claude (optional; /ship-init copies it to .git/hooks/pre-push after a yes).
-# Checks each branch commit the push sends for an AI review in .gdv/reviews/<sha>.md (written by /ship-review), the same
-# way as hooks/gates.py: a push of documents only (intent home, .ai/) needs none, and documents committed after a
+# Checks each branch commit the push sends for an AI review <sha>.md (written by /ship-review) in reviews/ of an intent folder,
+# in .ai-local/reviews/ or in its old name .gdv/reviews/, the same way as hooks/gates.py: a push of documents only (intent home, .ai/) needs none, and documents committed after a
 # reviewed commit keep that review. Tags are not checked.
 # review-gate (in the "## AI-KIT" section of CLAUDE.md): block -> stop the push; ask -> warn only; off -> nothing.
 # The ai/ledger branch (scripts/ledger.py) needs no review, but a deletion or a non-fast-forward update of it is
@@ -20,7 +20,17 @@ kit() {  # value of "- KEY: value" in the AI-KIT section, lower-case key match
     k { line=$0; l=tolower(line); if (l ~ "^- *" key ":") { sub(/^- *[^:]*: */, "", line); sub(/[[:space:]]*#.*$/, "", line); sub(/[[:space:]]+$/, "", line); print line; exit } }' "$root/CLAUDE.md"
 }
 mode=$(kit review-gate | tr 'A-Z' 'a-z'); [ -n "$mode" ] || mode=block
-home=$(kit intent-home | sed -e 's|^\./||' -e 's|/$||'); case "$home" in ""|../*) home=intent ;; esac
+home=$(kit intent-home | awk '{print $1}' | sed -e 's|^\./||' -e 's|/$||'); case "$home" in ""|../*) home=intent ;; esac
+# where the intent folders are, to read reviews: relative to this checkout, or to the main one from a linked worktree
+rhome=$(kit intent-home | awk '{print $1}')
+if [ -z "$rhome" ]; then
+  rhome=intent
+  { [ "$(kit hub | tr 'A-Z' 'a-z')" = branch ] || [ "$(kit ledger | tr 'A-Z' 'a-z')" = on ]; } && rhome=.ai-ledger/intent
+fi
+common=$(git rev-parse --git-common-dir)
+case "$common" in /*) ;; *) common="$PWD/$common" ;; esac
+main=$(dirname "$common")
+case "$rhome" in /*) rroot=$rhome; rmain=$rhome ;; *) rroot="$root/$rhome"; rmain="$main/$rhome" ;; esac
 
 only_docs() {  # $1 base, $2 sha: at least one file changed and all under $home/ or .ai/
   files=$(git diff --name-only "$1" "$2")
@@ -35,14 +45,31 @@ main_base() {
     git rev-parse --verify --quiet "$ref" >/dev/null && { git merge-base "$ref" "$1"; return; }
   done
 }
-review_for() {  # prints the review file for $1, or its nearest reviewed ancestor with only documents since
-  [ -f "$root/.gdv/reviews/$1.md" ] && { echo "$root/.gdv/reviews/$1.md"; return; }
+verdict_of() {  # prints the verdict on commit $1: none, ok or important (one important file is enough)
+  v=none
+  for f in "$rroot"/*/reviews/"$1".md "$rmain"/*/reviews/"$1".md "$root/.ai-local/reviews/$1.md" "$root/.gdv/reviews/$1.md"; do
+    [ -f "$f" ] || continue
+    if [ ! -r "$f" ] || grep -Eiq '^Verdict:[[:space:]]*important' "$f"; then v=important; elif [ "$v" = none ]; then v=ok; fi
+  done
+  # with no hub the review is committed on the pushed branch ($tip), which need not be the one checked out
+  t=$(printf '%s\n' "$committed" | grep "/reviews/$1\.md$") && while IFS= read -r f; do
+    if ! git cat-file -e "$tip:$f" 2>/dev/null || git show "$tip:$f" | grep -Eiq '^Verdict:[[:space:]]*important'; then v=important; elif [ "$v" = none ]; then v=ok; fi
+  done <<EOT
+$t
+EOT
+  echo "$v"
+}
+review_for() {  # prints the verdict on $1, or on its nearest reviewed ancestor with only documents since
+  v=$(verdict_of "$1")
+  [ "$v" != none ] && { echo "$v"; return; }
   for anc in $(git rev-list --first-parent --max-count=50 "$1" | tail -n +2); do
-    if [ -f "$root/.gdv/reviews/$anc.md" ]; then
-      only_docs "$anc" "$1" && echo "$root/.gdv/reviews/$anc.md"
+    v=$(verdict_of "$anc")
+    if [ "$v" != none ]; then
+      if only_docs "$anc" "$1"; then echo "$v"; else echo none; fi
       return
     fi
   done
+  echo none
 }
 
 status=0
@@ -61,14 +88,23 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   [ "$mode" = off ] && continue
   case "$local_sha" in "$zero") continue ;; esac
   case "$local_ref" in refs/tags/*) continue ;; esac
+  # ai/ledger is an orphan branch of documents only: it has no merge-base with main, so only_docs can never exempt it.
+  # Pushed under another remote name it is still the ledger (the remote_ref check above guards its own name), except onto
+  # the main branch: that goes on to the review check.
+  case "$local_ref" in refs/heads/ai/ledger)
+    case "$remote_ref" in refs/heads/main|refs/heads/master) ;; *) continue ;; esac ;;
+  esac
   sha=$(git rev-parse --verify --quiet "$local_sha^{commit}") || continue
   base=$(main_base "$sha")
   if [ -n "$base" ] && [ "$base" != "$sha" ] && only_docs "$base" "$sha"; then continue; fi
+  tip=$sha
+  committed=
+  case "$rhome" in /*|../*) ;; *) committed=$(git -c core.quotePath=off ls-tree -r --full-tree --name-only "$sha" -- "$(printf '%s' "$rhome" | sed -e 's|^\./||' -e 's|/$||')" 2>/dev/null) ;; esac
   review=$(review_for "$sha")
-  if [ -z "$review" ]; then
-    echo "AI-KIT: $local_ref ($sha) has no AI review. Run /ship-review in Claude Code, then push again." >&2
+  if [ "$review" = none ]; then
+    echo "AI-KIT: $local_ref ($sha) has no AI review here. Run /ship-review in Claude Code (reviewed on another machine: scripts/ledger.py sync), then push again." >&2
     status=1
-  elif grep -Eiq '^Verdict: *important' "$review"; then
+  elif [ "$review" = important ]; then
     echo "AI-KIT: the review of $sha has Important findings; the Dev lead decides. Push anyway with --no-verify." >&2
     status=1
   fi
