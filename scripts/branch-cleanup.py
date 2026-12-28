@@ -29,6 +29,7 @@ import local_state as LS  # noqa: E402
 
 DAY = 86400
 FETCH_LIMIT, COUNT_LIMIT = 5, 3   # seconds a session start may wait
+TREE_LIMIT = 300   # removing one worktree: node_modules can hold very many files
 PUSH_LIMIT = 480   # deleting on origin runs the pre-push hook of the project, which may run its tests
 KEEP = ["main", "master", "develop", "trunk", L.BRANCH, "release/*", "hotfix/*", "staging", "production"]
 # ignored folders that a build makes again; any other ignored file would be lost with its worktree
@@ -63,9 +64,10 @@ class Repo:
         if self.late():   # start nothing more: many branches would each cost a few git commands
             return subprocess.CompletedProcess(a, 124, "", "out of time")
         left = limit if self.deadline is None else max(0.01, self.deadline - time.monotonic())
-        env = dict(os.environ, GIT_OPTIONAL_LOCKS="0", **(more or {}))
+        env = dict(os.environ, GIT_OPTIONAL_LOCKS="0", GIT_NO_REPLACE_OBJECTS="1",
+                   GIT_GRAFT_FILE="/dev/null", **(more or {}))   # the real history, not `git replace` or grafts of this clone
         env.pop("GIT_DIFF_OPTS", None)
-        return L.git(cwd or self.root, "-c", "core.quotePath=false", *a, timeout=left, env=env, inp=inp)
+        return L.git(cwd or self.root, "-c", "core.quotePath=false", "-c", "advice.graftFileDeprecated=false", *a, timeout=left, env=env, inp=inp)
 
     def out(self, *a, cwd=None, inp=None):
         r = self.run(*a, cwd=cwd, inp=inp)
@@ -495,12 +497,14 @@ def do_apply(cwd, args):
         print(f"deleted {i['kind']} {i['name']} ({i['sha'][:7]})")
 
     def failed(i, why):
-        print(f"skipped {i['kind']} {i['name']}: {(why or '').strip().splitlines()[0] if (why or '').strip() else 'git refused'}")
+        said = [x for x in (why or "").strip().splitlines() if x.strip() and not x.startswith("hint:")]   # advice is not the reason
+        print(f"skipped {i['kind']} {i['name']}: {said[0] if said else 'git refused'}")
         return 1
 
     for i in go["worktree"]:
-        r = repo.run("worktree", "remove", i["name"])
-        skipped += failed(i, r.stderr) if r.returncode else done(i) or 0
+        r = repo.run("worktree", "remove", i["name"], limit=TREE_LIMIT)
+        why = "the removal did not finish in time; some of its files may be gone, its commits are not" if r.returncode == 124 else r.stderr
+        skipped += failed(i, why) if r.returncode else done(i) or 0
     for i in go["branch"]:
         if i.get("worktree") and os.path.isdir(i["worktree"]):
             skipped += failed(i, f"its worktree {i['worktree']} is still there; tick the worktree too")

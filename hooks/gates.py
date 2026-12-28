@@ -533,11 +533,42 @@ def only_reads(cmd):
     return all(READER.match(p) for p in parts if p)
 
 
+# the word after the script's name (a redirection may stand between), and a word the shell passes on exactly as it is written
+CLEANUP_WORD = re.compile(r"""branch-cleanup\.py["']*[ \t]+(?:\d?>>?[ \t]*[^\s<>]+[ \t]+)*([^\s<>]+)""")
+PLAIN = re.compile(r"""(['"]?)(?:[\w./@+:=,-]|[^\x00-\x7f])*\1""")
+# words that may stand before a program that is run: the shell's own, NAME=VALUE, options and their numbers, and programs that start another
+BEFORE_RUN = re.compile(r"if|then|else|elif|do|while|until|!|\{\}?|\w+=.*|-.+|\d+[smh]?|\$.*|"
+                        r"(?:.*/)?(?:python[\d.]*|(?:ba|z|da|k)?sh|sudo|env|time|timeout|nice|nohup|exec|eval|command|xargs)", re.S)
+
+
+def cleanup_hidden(text):
+    """True when branch-cleanup.py is run with a first word that the shell still changes ($A, app\\ly, ap''ply) or that xargs adds:
+    it may be `apply`. A script name that the shell puts together, or a runner not listed above, is not seen: a reminder, not a wall."""
+    for part in re.split(r"[;|&\n()]", text.replace("\\\n", " ").replace("2>&1", "")):
+        before, found, _ = part.partition("branch-cleanup.py")
+        if not found:
+            continue
+        for q in "\"'":   # cut the word that holds the script: from its open quote, else from the last space
+            if before.count(q) % 2:
+                before = before[:before.rindex(q)]
+                break
+        else:
+            before = before[:max(before.rfind(c) for c in " \t`") + 1]
+        words = [w.strip("\"'`") for w in before.split()]
+        if not all(BEFORE_RUN.fullmatch(w) for w in words if w):
+            continue
+        m = CLEANUP_WORD.search(part)
+        if "xargs" in words or (m and not PLAIN.fullmatch(m[1])):
+            return True
+    return False
+
+
 def cleanup_check(cmd):
     """branch-cleanup.py apply deletes from inside Python, where the other rules cannot see it. The prompt is the person's
     last look, so it names every item; a command it could not name in full is blocked, not asked."""
     rest = re.sub(r"\bgit\s+apply\b", "git", INERT.sub("TEXT", cmd))
-    if not re.search(r"branch-cleanup\.py.*\bapply\b", rest, re.S) or only_reads(rest):
+    named = rest.partition("branch-cleanup.py")[2]
+    if only_reads(rest) or not (re.search(r"\bapply\b", named) or cleanup_hidden(rest)):
         return False
     m = CLEANUP_ALONE.fullmatch(cmd)
     ids = [re.fullmatch(r"(worktree|branch|origin):(.+)@([0-9a-f]{40,64})", a[1:-1] if a[0] in "'\"" else a)
