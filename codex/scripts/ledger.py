@@ -26,11 +26,14 @@ merged, and the numbers depend on the branch you stand on. With "- ledger: on" i
 intent home is ./.ai-ledger/intent and records go to .ai-ledger/.ai/worklog/; metrics.py reads the ledger ref.
 Layout on the branch: intent/<ID>/..., .ai/worklog/YYYY-MM/*.json. The branch is never merged into main and
 never force-pushed (hooks/gates.py and scripts/pre-push.sh deny it). Writers on one machine share the
-worktree; a file lock (.gdv/ledger.lock) serialises commit, push and sync.
+worktree; a file lock (.ai-local/ledger.lock) serialises commit, push and sync.
 Run from anywhere in the repo, or in a linked worktree of it: the ledger lives under the main worktree.
 No third-party packages.
 """
 import argparse, os, re, shutil, subprocess, sys, tempfile, time, unicodedata
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import local_state as LS  # noqa: E402
 
 BRANCH = "ai/ledger"
 DIR = ".ai-ledger"
@@ -153,41 +156,57 @@ def ahead_behind(root):
 
 
 class Lock:
-    """Exclusive lock on <hub repo>/.gdv/ledger.lock (the code repo for kind branch); waits up to `wait` seconds."""
+    """Exclusive lock on <hub repo>/.ai-local/ledger.lock (the code repo for kind branch); waits up to `wait` seconds.
+    Where a kit up to 1.12.0 has run (a .gdv/ folder in the hub repo or in the code repo), .gdv/ledger.lock is taken
+    first, so a session still running that version is excluded."""
 
     def __init__(self, root, wait=60, gitroot=None):
-        self.path, self.wait, self.fh = os.path.join(gitroot or hub(root)["gitroot"], ".gdv", "ledger.lock"), wait, None
+        g = gitroot or hub(root)["gitroot"]
+        self.paths = [LS.path(g, "ledger.lock")]
+        if any(os.path.isdir(os.path.join(r, LS.OLD)) for r in (g, root)):
+            made = not os.path.isdir(os.path.join(g, LS.OLD))
+            os.makedirs(os.path.join(g, LS.OLD), exist_ok=True)
+            if made:
+                with open(os.path.join(g, LS.OLD, ".gitignore"), "w", encoding="utf-8") as fh:
+                    fh.write("*\n")
+            self.paths.insert(0, os.path.join(g, LS.OLD, "ledger.lock"))
+        self.wait, self.held = wait, []
 
     def __enter__(self):
-        os.makedirs(os.path.dirname(self.path), exist_ok=True)
-        self.fh = open(self.path, "a+")
         end = time.time() + self.wait
-        while True:
+        for path in self.paths:
+            fh = open(path, "a+")
+            while True:
+                try:
+                    if os.name == "nt":
+                        import msvcrt
+                        msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+                    else:
+                        import fcntl
+                        fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    self.held.append(fh)
+                    break
+                except OSError:
+                    if time.time() > end:
+                        fh.close()
+                        self.__exit__()
+                        raise SystemExit(f"ledger: busy ({path} held for over {self.wait}s by another session)")
+                    time.sleep(0.1)
+        return self
+
+    def __exit__(self, *exc):
+        while self.held:
+            fh = self.held.pop()
             try:
                 if os.name == "nt":
                     import msvcrt
-                    msvcrt.locking(self.fh.fileno(), msvcrt.LK_NBLCK, 1)
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
                 else:
                     import fcntl
-                    fcntl.flock(self.fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                return self
-            except OSError:
-                if time.time() > end:
-                    self.fh.close()
-                    raise SystemExit(f"ledger: busy ({self.path} held for over {self.wait}s by another session)")
-                time.sleep(0.1)
-
-    def __exit__(self, *exc):
-        try:
-            if os.name == "nt":
-                import msvcrt
-                self.fh.seek(0)
-                msvcrt.locking(self.fh.fileno(), msvcrt.LK_UNLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(self.fh, fcntl.LOCK_UN)
-        finally:
-            self.fh.close()
+                    fcntl.flock(fh, fcntl.LOCK_UN)
+            finally:
+                fh.close()
 
 
 def exclude(root):
@@ -294,7 +313,7 @@ def create_hub(root, path, keys, repos):
     r = git(path, "init", "-q", "-b", "main")
     if r.returncode != 0:
         raise SystemExit("ledger: git init failed: " + (r.stderr or "").strip())
-    files = {"CLAUDE.md": text, ".gitignore": ".gdv/\n.DS_Store\n",
+    files = {"CLAUDE.md": text, ".gitignore": ".ai-local/\n.DS_Store\n",
              "intent/README.md": "# Intents\n\nOne folder per change: intent.md, spec.md, tests.md, links.md.\n",
              "kb/README.md": "# Knowledge base\n\nModule map and cards of the system (see /ship-kb).\n",
              ".ai/worklog/.keep": ""}
@@ -531,10 +550,9 @@ def status(root):
         if loose:
             lines.append(f"{len(loose)} files in {wt} not committed: commit them with ledger.py commit "
                          f"(a skill may still be writing them)")
-    pend = os.path.join(root, ".gdv", "worklog-pending")
-    waiting = sum(len(fs) for _, _, fs in os.walk(pend))
+    waiting = sum(len(fs) for p in LS.dirs(root, "worklog-pending") for _, _, fs in os.walk(p))
     if waiting:
-        lines.append(f"{waiting} work log records wait in .gdv/worklog-pending/ (the hub was not reachable)")
+        lines.append(f"{waiting} work log records wait in .ai-local/worklog-pending/ (the hub was not reachable)")
     print("\n".join(lines))
     return 0
 

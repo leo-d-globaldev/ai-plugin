@@ -8,13 +8,14 @@ logic has one source. What this wrapper adds for Codex:
     are read from the patch and each one is checked as an Edit (protected paths, bug-fix test lock).
   * Approval token: after the person says yes in chat, repeat the command with GDV_APPROVED=GATE in front
     (GATE is the name in the deny message). A Bash command with the token passes its gate and is logged in
-    .gdv/approvals.log; the token in any Bash command also records .gdv/approved/GATE, valid for 15 minutes,
+    .ai-local/approvals.log; the token in any Bash command also records .ai-local/approved/GATE, valid for 15 minutes,
     which is how an apply_patch gate is approved.
 Output: a deny as JSON on stdout, or nothing. An internal error prints to stderr and lets the call through.
 """
 import contextlib, hashlib, importlib, io, json, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+LOCAL = ".ai-local"   # the folder of scripts/local_state.py: hooks/ may be copied without scripts/
 APPROVAL_SECONDS = 15 * 60
 TOKEN_RE = re.compile(r"\bGDV_APPROVED=([A-Za-z][A-Za-z0-9-]*)")
 PATCH_FILE_RE = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+?)\s*$", re.M)
@@ -73,10 +74,19 @@ def repo_root(core, cwd):
     return core.git(cwd, "rev-parse", "--show-toplevel") or cwd
 
 
+def state_path(root, *parts):
+    """The path to write in .ai-local/, made with its own .gitignore as scripts/local_state.py does."""
+    p, ignore = os.path.join(root, LOCAL, *parts), os.path.join(root, LOCAL, ".gitignore")
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    if not os.path.exists(ignore):
+        with open(ignore, "w", encoding="utf-8") as f:
+            f.write("*\n")
+    return p
+
+
 def log_approval(root, gate, command):
     try:
-        os.makedirs(os.path.join(root, ".gdv"), exist_ok=True)
-        with open(os.path.join(root, ".gdv", "approvals.log"), "a", encoding="utf-8") as f:
+        with open(state_path(root, "approvals.log"), "a", encoding="utf-8") as f:
             f.write("%s\t%s\t%s\n" % (time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), gate,
                                       hashlib.sha256(command.encode()).hexdigest()[:12]))
     except OSError as e:
@@ -88,9 +98,7 @@ def record_tokens(root, command):
     gates = TOKEN_RE.findall(command)
     for g in gates:
         try:
-            d = os.path.join(root, ".gdv", "approved")
-            os.makedirs(d, exist_ok=True)
-            open(os.path.join(d, g), "w").close()
+            open(state_path(root, "approved", g), "w").close()
         except OSError as e:
             print(f"gates_codex: cannot record approval: {e}", file=sys.stderr)
     return gates
@@ -98,7 +106,7 @@ def record_tokens(root, command):
 
 def recently_approved(root, gate):
     try:
-        return time.time() - os.path.getmtime(os.path.join(root, ".gdv", "approved", gate)) < APPROVAL_SECONDS
+        return time.time() - os.path.getmtime(os.path.join(root, LOCAL, "approved", gate)) < APPROVAL_SECONDS
     except OSError:
         return False
 
@@ -150,7 +158,7 @@ def deny_final(reason):
 
 def main():
     try:
-        data = json.load(sys.stdin)
+        data = json.load(sys.stdin.buffer)   # bytes: the host writes UTF-8 whatever the system encoding is
     except Exception:  # noqa: BLE001
         return 0
     try:

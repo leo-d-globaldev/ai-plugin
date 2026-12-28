@@ -52,6 +52,9 @@ One folder per change: `<intent-home>/<ID>/`. `ID` is the ticket key when there 
 | `tests.md` | `$gdv-ai-kit:ship-test --plan`, results by `--run` | QC |
 | `plan.md` | `$gdv-ai-kit:ship-build` (drafted in plan mode, written after the yes) | The owner of the session that does the work (the developer, or the lead on a lead task); the lead sees it again in the MR/PR |
 | `links.md` | `$gdv-ai-kit:ship-build`, `$gdv-ai-kit:ship-review` (branch, PR, review verdicts per repo) | — |
+| `verify.md` | `$gdv-ai-kit:ship-build`: one round per verifier run, earlier rounds stay (`scripts/record.py verify`) | — |
+| `reviews/<sha>.md` | `$gdv-ai-kit:ship-review`: the review of that commit; the push gate looks for it (`scripts/record.py review`) | — |
+| `decisions.tsv` | `$gdv-ai-kit:ship-build` in `semi-auto` or on request (append only, `skills/ship-build/references/decision-log.md`) | — |
 
 **EPIC.** `epic: KEY` in `intent.md` names the tracker EPIC of the ticket (filled from `get-item`). The kit does not create an intent for a tracker EPIC: its end-to-end cases live in `<intent-home>/<EPIC-KEY>/tests.md`, a folder that may hold only that file. An EPIC that is already a parent intent on the hub uses that intent's folder. `python3 "../../scripts/hub-search.py" [WORDS] [--status S] [--module M] [--epic KEY] [--no-tests]` finds intents on the hub.
 
@@ -74,7 +77,7 @@ One folder per change: `<intent-home>/<ID>/`. `ID` is the ticket key when there 
 Why: a document or record committed on a branch that is never merged is lost to the team and to `metrics.py`; the hub keeps them in one place whatever happens to the branch, and is the source for the intent graph and the knowledge base. Rules:
 - **Every document commit goes to the hub**, never "with the work": write the file under the hub (`.ai-ledger/` or the docs repo), then `ledger.py commit -m "MSG" PATH...` (paths relative to the hub root, e.g. `intent/ID/spec.md`; same message as the skill names, e.g. `docs(ID): spec`) and `ledger.py push`. The approver's yes is recorded in `approved:` and the hub history (no MR for documents).
 - **The plan** lives in the code repo at `.ai/plans/<ID>.md` (one per repo the change touches), reviewed with its diff.
-- **Work log records** go to the hub by `worklog_codex.py` itself; skills do nothing more. A `hub: repo` that is not cloned here → the record waits in `.gdv/worklog-pending/` and moves in at the next run that finds the hub.
+- **Work log records** go to the hub by `worklog_codex.py` itself; skills do nothing more. A `hub: repo` that is not cloned here → the record waits in `.ai-local/worklog-pending/` and moves in at the next run that finds the hub.
 - **Read** intents from the hub (the SessionStart hook fast-forwards it); a skill that needs the latest state runs `ledger.py sync` first.
 - **`ledger.py push` exit 2** = someone else changed the same file: say which file, leave it, and ask the person to resolve it in the hub (never force, never drop either version). Offline, or a hub with no remote yet: the commit stays local; the SessionEnd hook and `$gdv-ai-kit:ship-doctor` remind.
 - The hub branch (`ai/ledger`, or the docs repo's main branch) is never merged into the code's main branch, never force-pushed, never deleted (the gates deny it). A push of it needs no AI review.
@@ -113,6 +116,8 @@ approved: ""                # "Lan (PO) 2026-11-15" once a person said yes
 
 The state of the work is read from these files and git, never from memory: `$gdv-ai-kit:ship-anything` and the skills listing "open work" read every `intent/*/intent.md` front matter.
 
+**Local state.** `.ai-local/` at the root of a repo holds what belongs to one machine: session files, open work logs, `bugfix-lock.json`, the hub lock, records waiting for the hub, `tmp/`. It ignores itself (its own `.gitignore`) and is never committed; nothing another person needs is kept only there. Up to 1.12.0 it was `.gdv/`: that folder is still read for one release after 1.13.0, new files go to `.ai-local/`. Results go with the intent instead (`verify.md`, `reviews/`), without code excerpts or secrets, because people without access to the code may read the hub.
+
 ## 3. Modes
 
 - `manual` (default): ask at each decision point named in the skill.
@@ -130,11 +135,11 @@ Approving intent and spec (PO/BA) and the plan (its session owner) · merging ·
 
 The hooks (`hooks/gates.py`) enforce the ones a tool call can show: push of a commit with no AI review (pushes of intent and `.ai/` files only, of `ai/ledger` and of a hub repo's main branch are exempt), push to the main branch or with `--force`, a force push or deletion of `ai/ledger` or of a hub repo's main branch (denied), production deploy commands, edits to protected paths, test edits under a bug-fix lock, setting an intent to `done` with a KB delta not applied, tracker deletes and status changes to Done. A gate that fires says why and how to get approval; never look for another way around it.
 
-Known limits (internal use; accepted, not fixed): a review file in `.gdv/reviews/` is a plain local file, so a session could write one itself and pass the review gate; protected paths, the bug-fix lock and the KB delta gate watch the Edit/Write tools, not file changes made through Bash (`sed -i`, `cat >`). The hooks are a guard rail against mistakes, not a security boundary; branch protection with a required approver on the git provider remains the hard control.
+Known limits (internal use; accepted, not fixed): a review file is a plain file (with the intent, or in `.ai-local/reviews/`), so a session, or anyone who can write to the hub, could write one and pass the review gate; protected paths, the bug-fix lock and the KB delta gate watch the Edit/Write tools, not file changes made through Bash (`sed -i`, `cat >`). The hooks are a guard rail against mistakes, not a security boundary; branch protection with a required approver on the git provider remains the hard control.
 
 ## 6. Sessions
 
-Delegated work (the verifier, the review pass) runs in an **independent run** started with `codex exec` **in the same folder as the current session** (never a new worktree, which could hold other code): write the prompt, which holds everything it needs, to `.gdv/tmp/PROMPT-NAME.md` and run `codex exec - < .gdv/tmp/PROMPT-NAME.md` (standard input must be closed or redirected, or it waits). Its result file goes to `.gdv/tmp/` in that folder. Add `-m MODEL` and `-c 'model_reasoning_effort="EFFORT"'` to the `codex exec` command from `model-verify` or `model-review` (§1) when set (`-c` only when an effort is set); unset → omit them. Read the result file the session left, not its short note. No `codex exec` here (or it fails) → run it inline and say in the result that it was not independent.
+Delegated work (the verifier, the review pass) runs in an **independent run** started with `codex exec` **in the same folder as the current session** (never a new worktree, which could hold other code): write the prompt, which holds everything it needs, to `.ai-local/tmp/PROMPT-NAME.md` and run `codex exec - < .ai-local/tmp/PROMPT-NAME.md` (standard input must be closed or redirected, or it waits). Its result file goes to `.ai-local/tmp/` in that folder. Add `-m MODEL` and `-c 'model_reasoning_effort="EFFORT"'` to the `codex exec` command from `model-verify` or `model-review` (§1) when set (`-c` only when an effort is set); unset → omit them. Read the result file the session left, not its short note. No `codex exec` here (or it fails) → run it inline and say in the result that it was not independent.
 
 Several tickets at once: one session per ticket, each in its own worktree (`claude --worktree PROJ-123`), see `docs/parallel-sessions.md`.
 

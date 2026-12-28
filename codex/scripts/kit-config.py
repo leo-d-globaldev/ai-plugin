@@ -122,7 +122,7 @@ def hub_info(d):
     info["writable"] = bool(info["present"] and os.access(h["work"], os.W_OK))
     if h["kind"] == "repo":
         repos = repos_of(h["work"])
-        origin = subprocess.run(["git", "-C", root, "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()
+        origin = subprocess.run(["git", "-C", root, "remote", "get-url", "origin"], capture_output=True, encoding="utf-8", errors="surrogateescape").stdout.strip()
         name = os.path.basename(root)
         if origin:
             for r in repos:
@@ -175,6 +175,8 @@ def qc_info(d):
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):   # a name the terminal encoding cannot show must not stop the work
+        stream.reconfigure(errors="backslashreplace")
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["models", "hub", "qc"])
     ap.add_argument("--rating", choices=["easy", "medium", "hard"])

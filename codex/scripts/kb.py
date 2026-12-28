@@ -331,7 +331,7 @@ class Env:
 
 def git(path, *args, timeout=20):
     try:
-        r = subprocess.run(["git", "-C", path, *args], capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(["git", "-C", path, *args], capture_output=True, encoding="utf-8", errors="surrogateescape", timeout=timeout)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return r.stdout if r.returncode == 0 else None
@@ -727,6 +727,8 @@ def cmd_contract_of(env, reg, paths, as_json):
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):   # a name the terminal encoding cannot show must not stop the work
+        stream.reconfigure(errors="backslashreplace")
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("cmd", choices=["index", "check", "modules-of", "impact", "contract-of"])
     ap.add_argument("args", nargs="*")

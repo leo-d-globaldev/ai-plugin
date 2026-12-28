@@ -39,7 +39,7 @@ import ledger as L  # noqa: E402
 
 def git(repo, *args):
     try:
-        r = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, timeout=60)
+        r = subprocess.run(["git", "-C", repo, *args], capture_output=True, encoding="utf-8", errors="surrogateescape", timeout=60)
     except (OSError, subprocess.SubprocessError):
         return ""
     return r.stdout if r.returncode == 0 else ""
@@ -174,6 +174,8 @@ def rework_runs(records):
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):   # a name the terminal encoding cannot show must not stop the work
+        stream.reconfigure(errors="backslashreplace")
     ap = argparse.ArgumentParser()
     ap.add_argument("--since"); ap.add_argument("--until")
     ap.add_argument("--repo", action="append", default=[])

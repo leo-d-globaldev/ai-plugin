@@ -474,7 +474,7 @@ def insights(real, mnodes, shared, metrics, as_of):
             heavy = m["rework_runs"] >= 3
             add("rework", "act" if heavy else "watch", [n["id"]],
                 f"{n['id']}: " + ", ".join(why) + f" ({tok(m['tokens'])} tokens).",
-                ("Read its reviews (.gdv/reviews) and the rework runs: turn each recurring finding into an acceptance "
+                ("Read its reviews (reviews/ in the intent folder) and the rework runs: turn each recurring finding into an acceptance "
                  "line in the intent or a REVIEW.md project check. " if heavy else
                  "Check whether the review finding was a gap in the plan or the acceptance, and add it so the next "
                  "intent does not repeat it. ")
@@ -498,7 +498,7 @@ def insights(real, mnodes, shared, metrics, as_of):
     fp = metrics["first_pass_review"]
     if fp is not None and fp < 0.5:
         add("process", "act", [], f"Only {round(fp * 100)}% of intents passed their first review.",
-            "Collect the Important findings of .gdv/reviews/*.md; a kind that comes back twice becomes a REVIEW.md "
+            "Collect the Important findings of the reviews/ folders of the intents; a kind that comes back twice becomes a REVIEW.md "
             "project check, and the build runs the verifier on it before review. Track this number weekly.")
     rr = metrics["rework_rate"]
     if rr is not None and rr >= 0.3:
@@ -541,6 +541,8 @@ def resolve(args):
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):   # a name the terminal encoding cannot show must not stop the work
+        stream.reconfigure(errors="backslashreplace")
     ap = argparse.ArgumentParser(description="Intent graph")
     ap.add_argument("--home")
     ap.add_argument("--write", action="store_true")

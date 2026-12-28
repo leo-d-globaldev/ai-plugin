@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Work log for Codex (GDV AI-KIT, Codex target). Same records as the Claude scripts/work-log.py, written by this file
-alone; the only shared code is ledger.py, shipped next to it in the package (where the hub is, commit, push).
+alone; the only shared code is ledger.py (where the hub is, commit, push) and local_state.py (.ai-local/ and its old name
+.gdv/, still read), shipped next to it in the package.
 
 CLI (skills call it):
   worklog_codex.py start <ID> --skill NAME     mark the start of work on ID in this session
@@ -13,14 +14,16 @@ Tokens: from the Codex session file (hook input transcript_path): the last cumul
 value at start. tokens is null when the file cannot be read or has no such event. Model: turn_context or the hook's
 model field. Effort: the `effort` of turn_context items when present (efforts stays empty otherwise). Role: AGENTS.local.md, else CLAUDE.local.md. Level: "- worklog: off|remind|strict" in the CLAUDE.md
 AI-KIT section (strict runs as remind: Codex edits arrive as apply_patch). Never blocks on an internal error.
-Local state is in .gdv/ (ignored). Records: with a hub (`- hub: branch|repo`, or the old `- ledger: on`) they go to the hub's
+Local state is in .ai-local/ (ignored). Records: with a hub (`- hub: branch|repo`, or the old `- ledger: on`) they go to the hub's
 .ai/worklog/ and are committed there at once (pushed when possible); a hub that is not here keeps them in
-.gdv/worklog-pending/ until the next stop that finds it. No hub (legacy layout): .ai/worklog/ of this repo, committed with
-the work. Codex SessionEnd allows 1 to 3 s: no subprocess, so its record waits in .gdv/worklog-pending/ too."""
+.ai-local/worklog-pending/ until the next stop that finds it. No hub (legacy layout): .ai/worklog/ of this repo, committed with
+the work. Codex SessionEnd allows 1 to 3 s: no subprocess, so its record waits in .ai-local/worklog-pending/ too."""
 import contextlib, glob, json, os, re, shutil, sys, time
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import local_state as LS  # noqa: E402
 FIELDS = ("input", "output", "cache_write", "cache_read")
 GAP = 600
 
@@ -48,8 +51,8 @@ def repo_root(cwd):
         d = p
 
 
-def level(root):
-    env = os.environ.get("GDV_WORKLOG", "").strip().lower()
+def kit_section(root):
+    """The match of the AI-KIT section in AGENTS.md or CLAUDE.md, or None."""
     text = ""
     for name in ("AGENTS.md", "CLAUDE.md"):
         try:
@@ -58,7 +61,12 @@ def level(root):
             continue
         if re.search(r"^## AI-KIT\s*$", text, re.M):
             break
-    m = re.search(r"^## AI-KIT\s*$(.*?)(?=^## |\Z)", text, re.S | re.M)
+    return re.search(r"^## AI-KIT\s*$(.*?)(?=^## |\Z)", text, re.S | re.M)
+
+
+def level(root):
+    env = os.environ.get("GDV_WORKLOG", "").strip().lower()
+    m = kit_section(root)
     if not m:
         return "off"
     if env in ("off", "remind", "strict"):
@@ -108,13 +116,20 @@ def main_checkout(root):
         return root
 
 
-def pending_dir(root):
-    return os.path.join(main_checkout(root), ".gdv", "worklog-pending")
+def pending_write_dirs(root):
+    """Where a record may wait: the main checkout's folder, then this worktree's own when the first cannot be written."""
+    tops = list(dict.fromkeys([main_checkout(root), root]))
+    for t in tops:
+        try:
+            LS.ensure(t)
+        except OSError:   # cannot be written: write_record tries the next one
+            pass
+    return [os.path.join(t, LS.NEW, "worklog-pending") for t in tops]
 
 
 def pending_dirs(root):
-    """The main checkout's folder, then this worktree's own (used only when the first cannot be written)."""
-    return list(dict.fromkeys([pending_dir(root), os.path.join(root, ".gdv", "worklog-pending")]))
+    """Where records may be waiting: the same folders, and their old name (read only)."""
+    return list(dict.fromkeys(LS.dirs(main_checkout(root), "worklog-pending") + LS.dirs(root, "worklog-pending")))
 
 
 def flush_pending(L, lroot, root):
@@ -222,20 +237,18 @@ def sub(a, b):
     return {k: max(a[k] - (b or {}).get(k, 0), 0) for k in FIELDS}
 
 
-def state_path(root, key):
+def state_name(key):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,80}", key) or ".." in key:
         sys.exit("worklog: '%s' is not a ticket key or intent ID (PROJ-123, 20261115-checkout-retry)" % key)
-    return os.path.join(root, ".gdv", "work", key + ".json")
+    return key + ".json"
 
 
 def load(root, key):
-    return read_json(state_path(root, key)) or {"key": key, "runs": 0}
+    return LS.log_state(root, state_name(key)) or {"key": key, "runs": 0}
 
 
 def save(root, key, st):
-    p = state_path(root, key)
-    os.makedirs(os.path.dirname(p), exist_ok=True)
-    with open(p, "w", encoding="utf-8") as fh:
+    with open(LS.path(root, "work", state_name(key)), "w", encoding="utf-8") as fh:
         json.dump(st, fh, indent=2)
 
 
@@ -244,17 +257,16 @@ def session(root):
     for var in ("GDV_SESSION_ID", "CODEX_THREAD_ID", "CODEX_SESSION_ID"):
         sid = os.environ.get(var, "").strip()
         if re.fullmatch(r"[A-Za-z0-9_-]+", sid):
-            s = read_json(os.path.join(root, ".gdv", "sessions", sid + ".json"))
+            s = read_json(LS.find(root, "sessions", sid + ".json"))
             if s:
                 return sid, s.get("transcript_path", ""), s.get("model", ""), "env"
-    s = read_json(os.path.join(root, ".gdv", "session.json"))
+    s = read_json(LS.find(root, "session.json"))
     return s.get("session_id", ""), s.get("transcript_path", ""), s.get("model", ""), "guess"
 
 
 def open_logs(root, sid=None):
     out = []
-    for f in glob.glob(os.path.join(glob.escape(root), ".gdv", "work", "*.json")):
-        st = read_json(f)
+    for st in LS.log_states(root):
         o = st.get("open")
         if o and (sid is None or o.get("session") == sid):
             out.append((st["key"], o))
@@ -311,7 +323,7 @@ def stop(root, key, outcome="done", by="skill"):
          "tokens_basis": "whole-session" if (o.get("rebased") or o.get("base") is None) else "since-start"}
     L, lroot = (None, None) if by == "hook" or not has_hub(root) else ledger(root)
     bases = [os.path.join(L.worktree(lroot), ".ai", "worklog")] if L else []
-    bases += pending_dirs(root) if has_hub(root) else [os.path.join(root, ".ai", "worklog")]
+    bases += pending_write_dirs(root) if has_hub(root) else [os.path.join(root, ".ai", "worklog")]
     f, base = write_record(bases, "%s-%s-%s.json" % (r["ended"].replace(":", "").replace("-", ""), key, r["skill"]), r)
     del st["open"]   # only now: the record is on disk
     save(root, key, st)
@@ -325,25 +337,24 @@ def stop(root, key, outcome="done", by="skill"):
 
 def hook(mode):
     try:
-        data = json.load(sys.stdin)
+        data = json.load(sys.stdin.buffer)   # bytes: the host writes UTF-8 whatever the system encoding is
     except ValueError:
         data = {}
     root = repo_root(data.get("cwd") or os.getcwd())
     lvl = level(root)
+    if mode == "session-start" and kit_section(root):
+        LS.ensure(root)   # with its own .gitignore, before a skill writes a scratch file or a lock there
     if lvl == "off":
         return
     sid = data.get("session_id", "")
     if mode == "session-start":
         rec = {"session_id": sid, "transcript_path": data.get("transcript_path", ""), "model": data.get("model", "")}
-        os.makedirs(os.path.join(root, ".gdv"), exist_ok=True)
-        with open(os.path.join(root, ".gdv", "session.json"), "w", encoding="utf-8") as fh:
+        with open(LS.path(root, "session.json"), "w", encoding="utf-8") as fh:
             json.dump(rec, fh)
         if re.fullmatch(r"[A-Za-z0-9_-]+", sid or ""):
-            sd = os.path.join(root, ".gdv", "sessions")
-            os.makedirs(sd, exist_ok=True)
-            with open(os.path.join(sd, sid + ".json"), "w", encoding="utf-8") as fh:
+            with open(LS.path(root, "sessions", sid + ".json"), "w", encoding="utf-8") as fh:
                 json.dump(rec, fh)
-            for old in glob.glob(os.path.join(glob.escape(sd), "*.json")):
+            for old in LS.files(root, "sessions"):
                 if time.time() - os.path.getmtime(old) > 7 * 86400:
                     os.remove(old)
         note = ("AI-KIT work log (%s): each skill run on an intent starts with python3 <plugin>/scripts/worklog_codex.py "
@@ -364,6 +375,8 @@ def hook(mode):
 
 
 def main(a):
+    for stream in (sys.stdout, sys.stderr):   # a name the terminal encoding cannot show must not stop the work
+        stream.reconfigure(errors="backslashreplace")
     if len(a) < 2 or a[1] not in ("start", "stop", "show", "pending", "session-start", "session-end"):
         sys.exit(__doc__)
     if a[1] in ("session-start", "session-end"):

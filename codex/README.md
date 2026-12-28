@@ -1,4 +1,4 @@
-# Codex target (0.6.0, for Codex CLI 0.169)
+# Codex target (0.8.1, for Codex CLI 0.169)
 
 > In this repo this folder is the built plugin (`out/` in the source repo): read `out/X` below as `X` here. `build.py`, `src/` and `evals/` are not published.
 
@@ -40,7 +40,7 @@ Also in `out/rules/gdv.rules`: prefix rules that make Codex ask before `terrafor
 
 ## Approval token
 
-A denied call says which gate fired. The person says yes in chat, then the call is repeated with `GDV_APPROVED=GATE` in front (a shell command), or, for an edit, a first shell command `GDV_APPROVED=GATE true` approves that gate for 15 minutes. Every use is appended to `.gdv/approvals.log` (time, gate, hash of the command).
+A denied call says which gate fired. The person says yes in chat, then the call is repeated with `GDV_APPROVED=GATE` in front (a shell command), or, for an edit, a first shell command `GDV_APPROVED=GATE true` approves that gate for 15 minutes. Every use is appended to `.ai-local/approvals.log` (time, gate, hash of the command).
 
 Honest limit: Codex has no way to ask the person from a hook, so the model types the token after the person agrees. It is a speed bump and a log, not a lock. Known weaknesses: the token text in any shell command (even an `echo` or a commit message, even one denied by another gate) records the approval; an approval is not used up, so within 15 minutes every edit (or MCP call) of that gate passes; a push approved in the pre-push hook also approves edits of that gate; the `git push` prefix rule does not match `git -C DIR push` or `git -c k=v push`. The locks are the `forbidden` and `prompt` rules and the git pre-push hook, which a person controls.
 
@@ -55,7 +55,7 @@ Honest limit: Codex has no way to ask the person from a hook, so the model types
 | `work-log.py`, `hooks/gates.py` | `worklog_codex.py`, `gates_codex.py` |
 | `CLAUDE.local.md` (role) | `AGENTS.local.md` (a `CLAUDE.local.md` is still read as a fallback by the work log) |
 | plan mode | "plan mode if this tool has one; otherwise draft in chat and write nothing until the owner says yes" |
-| fresh session, `start_session` | an independent run: `codex exec - < .gdv/tmp/PROMPT.md` in the same folder; none possible, run inline and say so |
+| fresh session, `start_session` | an independent run: `codex exec - < .ai-local/tmp/PROMPT.md` in the same folder; none possible, run inline and say so |
 | `disable-model-invocation` | `agents/openai.yaml` with `allow_implicit_invocation: false` for `ship-init` and `ship-maintain` |
 
 `ship-init` and `ship-doctor` are written for Codex (`src/skills/`): they set up and check `AGENTS.local.md`, the Codex config, the prefix rules and the `/hooks` trust, not Claude settings. The wording changes live in `src/wording.json`; when a source skill changes so that a phrase is no longer found, the build fails and names the phrase.
@@ -64,7 +64,7 @@ Honest limit: Codex has no way to ask the person from a hook, so the model types
 
 ## Work log
 
-`out/scripts/worklog_codex.py` writes the same record as the Claude work log into the hub's `.ai/worklog/YYYY-MM/` (committed there on stop; a hub that is not here, or a `SessionEnd` close, leaves it in `.gdv/worklog-pending/` until the next stop; a legacy project keeps `.ai/worklog/` of the repo), so `metrics.py` reads both. Differences: tokens and the model come from the Codex session file (`transcript_path`: last cumulative `total_token_usage` minus the value at start); `tokens` is `null` (and `tokens_total` too) when that file is unreadable; the plugin field reads `codex-VERSION`; `active_s` equals `elapsed_s`. `efforts` is the `effort` of the session file's `turn_context` items (a field of `TurnContextItem` in the Codex source; no real session file was available to confirm it, so the eval uses a synthetic line); empty when absent. `by_model` stays empty. `SessionEnd` closes logs left open (Codex allows 1 to 3 seconds; it runs no subprocess). A start whose session could not be identified (hooks not trusted) is left open instead of being closed by a guess. `worklog: strict` runs as `remind`: Codex edits arrive as `apply_patch`, which the work log does not intercept.
+`out/scripts/worklog_codex.py` writes the same record as the Claude work log into the hub's `.ai/worklog/YYYY-MM/` (committed there on stop; a hub that is not here, or a `SessionEnd` close, leaves it in `.ai-local/worklog-pending/` until the next stop; a legacy project keeps `.ai/worklog/` of the repo), so `metrics.py` reads both. Differences: tokens and the model come from the Codex session file (`transcript_path`: last cumulative `total_token_usage` minus the value at start); `tokens` is `null` (and `tokens_total` too) when that file is unreadable; the plugin field reads `codex-VERSION`; `active_s` equals `elapsed_s`. `efforts` is the `effort` of the session file's `turn_context` items (a field of `TurnContextItem` in the Codex source; no real session file was available to confirm it, so the eval uses a synthetic line); empty when absent. `by_model` stays empty. `SessionEnd` closes logs left open (Codex allows 1 to 3 seconds; it runs no subprocess). A start whose session could not be identified (hooks not trusted) is left open instead of being closed by a guess. `worklog: strict` runs as `remind`: Codex edits arrive as `apply_patch`, which the work log does not intercept.
 
 ## Model and effort
 
@@ -101,3 +101,6 @@ Not verified live: that Codex resolves `../../` paths from an installed plugin a
 - 0.4.1: gate `kb-delta` (Claude plugin 1.9.2): `apply_patch` that sets an intent to `done` with its KB delta not applied is denied until a person approves it.
 - 0.5.0: the reference files of the skills (Claude plugin 1.10.0: debugging, tests, interface design) and `THIRD_PARTY.md` are built into `out/`.
 - 0.6.0: test automation in a QC repo and search (Claude plugin 1.11.0): `hub-search.py`, `kit-config.py qc`, the new keys in `ship-init` and `ship-doctor`.
+- 0.7.0: the decision log of unattended builds (Claude plugin 1.12.0): `decision-log.py` and `ship-build/references/decision-log.md`; `ship-review` reads the log after its own findings.
+- 0.8.0: results with the intent, local state in `.ai-local/` (Claude plugin 1.13.0): `local_state.py`, `record.py`; an old `.gdv/` is still read for one release. An older package of this target reads reviews only in `.gdv/reviews/`: `record.py` writes there too while the clone has that folder.
+- 0.8.1: fixes of Claude plugin 1.13.1 (folder names with accents on Windows, `record.py`); the gate no longer needs `scripts/local_state.py`, so `hooks/` copied alone next to `pre-push.sh` checks pushes again.
