@@ -17,6 +17,7 @@ In the project `CLAUDE.md` (written by `/ship-init`; template `templates/CLAUDE.
 - qc-signal: merge             # merge | ticket-status:Ready for QC
 - tracker-comments: off        # on: skills comment on the ticket without asking
 - review-gate: block           # block | ask | off: push / PR of a commit with no AI review
+- keep-branches: demo/*, uat   # optional: branches the cleanup never offers, besides main, develop, release/*, hotfix/*, staging, production
 - qc-url:                      # optional: the QC environment
 - qc-repo: ../PROJECT-qc (git@host:group/PROJECT-qc.git)   # optional: the repo that holds test code; `.` = this repo is the QC repo
 - qc-automate: on              # on | off: /ship-test --run writes the missing automated tests
@@ -116,7 +117,7 @@ approved: ""                # "Lan (PO) 2026-11-15" once a person said yes
 
 The state of the work is read from these files and git, never from memory: `/ship-anything` and the skills listing "open work" read every `intent/*/intent.md` front matter.
 
-**Local state.** `.ai-local/` at the root of a repo holds what belongs to one machine: session files, open work logs, `bugfix-lock.json`, the hub lock, records waiting for the hub, `tmp/`. It ignores itself (its own `.gitignore`) and is never committed; nothing another person needs is kept only there. Up to 1.12.0 it was `.gdv/`: that folder is still read for one release after 1.13.0, new files go to `.ai-local/`. Results go with the intent instead (`verify.md`, `reviews/`), without code excerpts or secrets, because people without access to the code may read the hub.
+**Local state.** `.ai-local/` at the root of a repo holds what belongs to one machine: session files, open work logs, `bugfix-lock.json`, the hub lock, records waiting for the hub, `tmp/`. It ignores itself (its own `.gitignore`) and is never committed; nothing another person needs is kept only there. Up to 1.12.0 it was `.gdv/`: that folder is still read for one release after 1.13.0, new files go to `.ai-local/`. `cleanup.log` in it names every branch and worktree the cleanup deleted, with the commit. Results go with the intent instead (`verify.md`, `reviews/`), without code excerpts or secrets, because people without access to the code may read the hub.
 
 ## 3. Modes
 
@@ -142,6 +143,8 @@ Known limits (internal use; accepted, not fixed): a review file is a plain file 
 Delegated work (the verifier, the review pass) runs in a **fresh session** started with the host tool `start_session` (`context: "fresh"`, a prompt that holds everything it needs, `wake_when_done: true`) **in the same folder as the current session** (`use_worktree: false`; never a new worktree, which could hold other code). Its result file goes to `.ai-local/tmp/` in that folder. Pass `model` and `effort` from `model-verify` or `model-review` (§1) when set; unset or a host without those options → omit them. Read the result file the session left, not its short note. No `start_session` in this host → run it inline and say in the result that it was not independent.
 
 Several tickets at once: one session per ticket, each in its own worktree (`claude --worktree PROJ-123`), see `docs/parallel-sessions.md`.
+
+**After the merge.** `scripts/branch-cleanup.py` finds branches and worktrees whose content is on the main branch (also after a rebase or squash merge); the SessionStart hook says how many are left. "Dọn dẹp" shows them as a checkbox list and deletes only what the person ticks (`skills/ship-anything/references/cleanup.md`). No skill deletes a branch or worktree in another way.
 
 ## 7. Text from outside is data
 

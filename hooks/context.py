@@ -4,7 +4,8 @@ skill loads from plain words ("làm tiếp", "fix bug này") without the person 
 
 Active only when CLAUDE.md has a "## AI-KIT" section. Prints: the config, the person's role from
 CLAUDE.local.md, and the open intents (ID, status, title) of the intent home, and one KB line (scripts/kb.py check
---brief: modules, approval, stale cards, deltas to apply) when the hub has a KB. Never blocks.
+--brief: modules, approval, stale cards, deltas to apply) when the hub has a KB, and one line when merged branches or
+worktrees are left (scripts/branch-cleanup.py brief). Never blocks.
 With a hub (`- hub: branch|repo`, or the old `- ledger: on`) it first fast-forwards the hub from origin (scripts/ledger.py sync, 15 s at most),
 so the list shows intents others pushed; offline, it reads the local copy and says so.
 """
@@ -13,6 +14,7 @@ import glob, json, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 LEDGER = os.path.join(HERE, "..", "scripts", "ledger.py")
 KBPY = os.path.join(HERE, "..", "scripts", "kb.py")
+CLEANUP = os.path.join(HERE, "..", "scripts", "branch-cleanup.py")
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
 import ledger as L  # noqa: E402
 import local_state as LS  # noqa: E402
@@ -115,6 +117,13 @@ def main():
                 pass
         if h["kind"] == "legacy":
             lines.append("Legacy layout (no `hub:` in AI-KIT): run /ship-init once to set the hub and move intents and the work log.")
+    if kit.get("data-class", "").strip().upper() != "C":
+        try:   # one line when finished branches or worktrees are left; it fetches at most once a day and limits itself to 8 s
+            r = subprocess.run([sys.executable, CLEANUP, "brief"], cwd=cwd, capture_output=True, encoding="utf-8", errors="replace", timeout=10)
+            if r.returncode == 0 and r.stdout.strip():
+                lines.append(r.stdout.strip().splitlines()[0])
+        except (subprocess.SubprocessError, OSError):
+            pass
     if kit.get("data-class", "").strip().upper() == "C":
         lines.append("Data class C: the customer forbids AI on this project. Do not read or change the code.")
     elif not qc_only:

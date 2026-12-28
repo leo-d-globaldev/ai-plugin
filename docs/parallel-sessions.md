@@ -8,7 +8,7 @@ Playbook play "Parallel sessions and subagents". Goal: two or three changes move
 2. In each session say "làm ticket PROJ-123" (or `/ship-build PROJ-123`). Each ticket gets its own `intent/<ID>/`, its own plan, its own work-log records and its own review; the gates work per session.
 3. Tickets that change the same files do not run in parallel: run them one after the other in one session. The "Files that change" table of each plan shows the overlap.
 4. Push each branch after its `/ship-review`; the lead merges by the normal PR/MR flow.
-5. After the merge: `git worktree remove .claude/worktrees/PROJ-123` and delete the branch. Never remove a worktree that holds unreviewed work.
+5. After the merge, say "dọn dẹp" (or "clean up branches") in the repo: you get a checkbox list of the merged worktrees and branches, and only what you tick is deleted. A worktree with uncommitted files, a session or commit in the last 24 hours, or an open work log is not offered; one with an ignored file such as `.env` is named, not offered. By hand: `git worktree remove .claude/worktrees/PROJ-123`, then delete the branch. Never remove a worktree that holds unreviewed work.
 
 ## How many
 

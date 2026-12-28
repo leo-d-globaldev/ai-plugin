@@ -156,7 +156,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--soft);padding
 </head>
 <body>
 <header class="top"><div class="bar">
-  <strong>GDV AI-KIT <span>v1.13.1</span></strong>
+  <strong>GDV AI-KIT <span>v1.14.0</span></strong>
   <button id="menu" aria-expanded="false"><span data-l="en">Contents</span><span data-l="vi">Mục lục</span></button>
   <div class="langs" role="group" aria-label="Language / Ngôn ngữ">
     <button data-set="en" aria-pressed="true" aria-label="English"><span class="long">English</span><span class="short">EN</span></button><button data-set="vi" aria-pressed="false" lang="vi" aria-label="Tiếng Việt"><span class="long">Tiếng Việt</span><span class="short">VI</span></button>
@@ -296,6 +296,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--soft);padding
   <h3 id="parallel">Working on several tickets at once</h3>
   <p>Open one session per ticket, each in its own worktree: <code>claude --worktree PROJ-123</code>. Start with two. Go to three only when every change still gets reviewed the same day.</p>
   <p>Tickets that edit the same files should go one after the other. Worktrees also don't separate databases, ports or <code>.env</code> files.</p>
+  <p>After the merge, say “clean up branches”. You get a checkbox list of merged branches and worktrees, and only what you tick is deleted. A new session tells you when some are left.</p>
 </section>
 
 <section id="stages">
@@ -810,6 +811,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/work-log.py" report --md</pre>
   <h3 id="vi-parallel">Làm nhiều ticket cùng lúc</h3>
   <p>Mở mỗi ticket một session, trong worktree riêng: <code>claude --worktree PROJ-123</code>. Bắt đầu với hai ticket. Chỉ tăng lên ba khi mọi thay đổi vẫn được review ngay trong ngày.</p>
   <p>Các ticket sửa chung file thì nên làm lần lượt. Worktree cũng không tách riêng database, port hay file <code>.env</code>.</p>
+  <p>Sau khi merge, hãy nói “dọn dẹp”. Bạn sẽ thấy danh sách ô tick gồm các nhánh và worktree đã merge, và chỉ những mục bạn tick mới bị xoá. Đầu mỗi session mới, kit báo nếu còn sót.</p>
 </section>
 
 <section id="vi-stages">
@@ -1192,7 +1194,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/work-log.py" report --md</pre>
 </main></div>
 </article>
 
-<footer>GDV AI-KIT · plugin <code>gdv-ai-kit</code> 1.13.1 · GlobalDev · 2026-12-27</footer>
+<footer>GDV AI-KIT · plugin <code>gdv-ai-kit</code> 1.14.0 · GlobalDev · 2026-12-28</footer>
 
 <script>
 (function(){
