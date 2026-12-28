@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude cho đội phần mềm GlobalDev</title>
+<meta name="claude:search" content="Slide deck in Vietnamese that introduces Claude and the GDV AI-KIT to software teams: choosing a model and effort, skills, connections and plugins, the AI-native SDLC, then the kit's six stages, approval gates, review hook, QC test automation, metrics and intent graph. Move with the arrow keys or the buttons.">
+<style>
+:root{
+  --bg:#faf9f5; --panel:#ffffff; --ink:#1f1e1d; --muted:#6b6a65; --line:#e4e1d8;
+  --accent:#c4552d; --accent-soft:#f8e6df; --ok:#2f7d57; --ok-soft:#e1f1e9;
+  --warn:#9a6a0a; --warn-soft:#fbf0d4; --blue:#2b5fa8; --blue-soft:#e3ecf8;
+  --code:#f1efe8;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1a1917; --panel:#242321; --ink:#f1efe8; --muted:#a09d94; --line:#3a3834;
+    --accent:#e8805a; --accent-soft:#3a2720; --ok:#5cc08f; --ok-soft:#1d3329;
+    --warn:#e3b04b; --warn-soft:#3a3018; --blue:#7fabe6; --blue-soft:#1f2c40; --code:#2c2a27;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1a1917; --panel:#242321; --ink:#f1efe8; --muted:#a09d94; --line:#3a3834;
+  --accent:#e8805a; --accent-soft:#3a2720; --ok:#5cc08f; --ok-soft:#1d3329;
+  --warn:#e3b04b; --warn-soft:#3a3018; --blue:#7fabe6; --blue-soft:#1f2c40; --code:#2c2a27;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow:hidden}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{background:var(--code);padding:.1em .4em;border-radius:5px;font-size:.88em}
+.deck{position:fixed;inset:0}
+.slide{position:absolute;inset:0;padding:clamp(24px,5vh,56px) clamp(20px,6vw,88px) 76px;
+  display:none;flex-direction:column;justify-content:center;gap:clamp(14px,2.4vh,26px);overflow-y:auto}
+.slide.active{display:flex;animation:in .35s ease}
+@keyframes in{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.slide.active{animation:none}}
+.kicker{font-size:clamp(11px,1.5vh,14px);letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:700}
+h1{font-size:clamp(34px,7vh,68px);line-height:1.08;letter-spacing:-.02em;max-width:18ch}
+h2{font-size:clamp(26px,4.6vh,44px);line-height:1.15;letter-spacing:-.015em;max-width:26ch}
+h3{font-size:clamp(16px,2.4vh,21px);margin-bottom:6px}
+p,li{font-size:clamp(15px,2.3vh,21px);line-height:1.5}
+.lead{font-size:clamp(17px,2.8vh,25px);color:var(--muted);max-width:44ch;line-height:1.45}
+.muted{color:var(--muted)}
+ul{padding-left:1.1em;display:flex;flex-direction:column;gap:.45em}
+.grid{display:grid;gap:clamp(10px,1.8vh,18px)}
+.g2{grid-template-columns:repeat(2,1fr)} .g3{grid-template-columns:repeat(3,1fr)} .g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:820px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(12px,2vh,20px)}
+.card p,.card li{font-size:clamp(13px,2vh,18px)}
+.card.a{border-top:4px solid var(--accent)} .card.o{border-top:4px solid var(--ok)}
+.card.b{border-top:4px solid var(--blue)} .card.w{border-top:4px solid var(--warn)}
+.tag{display:inline-block;font-size:.72em;font-weight:700;padding:.15em .6em;border-radius:99px;margin-right:.4em;vertical-align:middle}
+.t-a{background:var(--accent-soft);color:var(--accent)} .t-o{background:var(--ok-soft);color:var(--ok)}
+.t-b{background:var(--blue-soft);color:var(--blue)} .t-w{background:var(--warn-soft);color:var(--warn)}
+table{border-collapse:collapse;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{text-align:left;padding:clamp(7px,1.3vh,13px) 14px;font-size:clamp(13px,2vh,18px);border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--code);font-size:clamp(11px,1.6vh,14px);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+tr:last-child td{border-bottom:none}
+.big{font-size:clamp(40px,9vh,84px);font-weight:800;letter-spacing:-.03em;line-height:1}
+.flow{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.step{flex:1 1 130px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;position:relative}
+.step b{display:block;font-size:clamp(12px,1.8vh,15px);color:var(--accent);letter-spacing:.06em}
+.step span{display:block;font-size:clamp(12px,1.9vh,16px)}
+.step .mono{color:var(--muted);font-size:clamp(11px,1.7vh,14px);margin-top:4px}
+.quote{border-left:4px solid var(--accent);padding:6px 0 6px 18px;font-size:clamp(17px,2.8vh,26px);line-height:1.4;max-width:40ch}
+.pill{display:inline-block;border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:.2em .8em;font-size:clamp(12px,1.9vh,16px);margin:0 .3em .3em 0}
+.bar{position:fixed;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;gap:12px;padding:0 clamp(16px,4vw,40px);
+  background:linear-gradient(transparent,var(--bg) 40%);z-index:5}
+.bar .prog{flex:1;height:4px;background:var(--line);border-radius:4px;overflow:hidden}
+.bar .prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.bar button{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;width:38px;height:34px;font-size:16px;cursor:pointer}
+.bar button:hover{border-color:var(--accent)} .bar button:focus-visible{outline:2px solid var(--accent)}
+.bar .n{font-size:13px;color:var(--muted);min-width:54px;text-align:center}
+.cover{background:radial-gradient(900px 500px at 85% 15%,var(--accent-soft),transparent 70%)}
+.hint{position:fixed;top:12px;right:16px;font-size:12px;color:var(--muted);z-index:5}
+@media print{
+  html,body{overflow:visible;height:auto} .deck{position:static}
+  .slide{display:flex!important;position:static;min-height:100vh;page-break-after:always;animation:none} .bar,.hint{display:none}
+}
+
+
+.slide svg{width:100%;height:auto;max-height:calc(100vh - 236px);flex:0 1 auto}
+svg text{fill:var(--ink);font-family:inherit} svg text.mu{fill:var(--muted)}
+svg .lane{fill:var(--code);opacity:.55}
+svg .d-ai{fill:var(--accent-soft);stroke:var(--accent)} svg .d-pp{fill:var(--ok-soft);stroke:var(--ok)}
+svg .d-hk{fill:var(--warn-soft);stroke:var(--warn)} svg .d-ms{fill:var(--blue-soft);stroke:var(--blue)}
+svg .d-hd{fill:var(--panel);stroke:var(--line)}
+svg .ar,svg .lp,svg .dash{stroke:var(--muted);stroke-width:1.6;fill:none} svg .dash{stroke-dasharray:4 4}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:clamp(11px,1.8vh,14px);color:var(--muted)}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px;border:1px solid}
+.legend i.d-ai{background:var(--accent-soft);border-color:var(--accent)} .legend i.d-pp{background:var(--ok-soft);border-color:var(--ok)}
+.legend i.d-hk{background:var(--warn-soft);border-color:var(--warn)} .legend i.d-ms{background:var(--blue-soft);border-color:var(--blue)}
+.legend i.d-hd{background:var(--panel);border-color:var(--line)}
+@media print{.slide svg{max-height:none}}
+</style>
+</head>
+<body>
+<div class="hint">← → để chuyển · F toàn màn hình · D đổi giao diện</div>
+<main class="deck" id="deck">
+
+<!-- 1 -->
+<section class="slide cover">
+  <div class="kicker">GlobalDev · AI-native engineering</div>
+  <h1>Claude cho đội phần mềm</h1>
+  <p class="lead">Chọn model đúng, hiểu bộ ba skill · connection · plugin, và quy trình AI-native SDLC của chúng ta: GDV AI-KIT v1.</p>
+  <div><span class="pill">Model &amp; effort</span><span class="pill">Skill · Connection · Plugin</span><span class="pill">AI-native SDLC</span><span class="pill">GDV AI-KIT v1</span></div>
+</section>
+
+<!-- 1a -->
+<section class="slide">
+  <div class="kicker">Bối cảnh · SDLC truyền thống khi mỗi người dùng AI</div>
+  <h2>SDLC cũ: mỗi người một AI riêng, chuyển giao bằng tài liệu</h2>
+  <svg viewBox="0 0 1200 304" role="img" aria-label="SDLC truyền thống: sáu giai đoạn, mỗi vai trò dùng một công cụ AI riêng"><defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs><rect x="0" y="6" width="176" height="46" rx="9" class="d-hd"/><text x="88.0" y="35" text-anchor="middle" font-size="15" font-weight="700">1 · PLAN</text><line x1="177" y1="29" x2="183" y2="29" class="ar" marker-end="url(#ah2)"/><rect x="0" y="84" width="176" height="64" rx="9" class="d-pp"/><text x="88.0" y="122" text-anchor="middle" font-size="15" font-weight="700">BA / PO</text><line x1="88.0" y1="52" x2="88.0" y2="83" class="dash"/><line x1="88.0" y1="148" x2="88.0" y2="179" class="ar" marker-end="url(#ah2)"/><rect x="0" y="180" width="176" height="76" rx="9" class="d-hk"/><text x="88.0" y="210" text-anchor="middle" font-size="14" font-weight="700">AI riêng</text><text x="88.0" y="234" text-anchor="middle" font-size="13">viết yêu cầu</text><rect x="184" y="6" width="176" height="46" rx="9" class="d-hd"/><text x="272.0" y="35" text-anchor="middle" font-size="15" font-weight="700">2 · DESIGN</text><line x1="361" y1="29" x2="367" y2="29" class="ar" marker-end="url(#ah2)"/><rect x="184" y="84" width="176" height="64" rx="9" class="d-pp"/><text x="272.0" y="122" text-anchor="middle" font-size="15" font-weight="700">BA / Lead</text><line x1="272.0" y1="52" x2="272.0" y2="83" class="dash"/><line x1="272.0" y1="148" x2="272.0" y2="179" class="ar" marker-end="url(#ah2)"/><rect x="184" y="180" width="176" height="76" rx="9" class="d-hk"/><text x="272.0" y="210" text-anchor="middle" font-size="14" font-weight="700">AI riêng</text><text x="272.0" y="234" text-anchor="middle" font-size="13">gợi ý thiết kế</text><rect x="368" y="6" width="176" height="46" rx="9" class="d-hd"/><text x="456.0" y="35" text-anchor="middle" font-size="15" font-weight="700">3 · BUILD</text><line x1="545" y1="29" x2="551" y2="29" class="ar" marker-end="url(#ah2)"/><rect x="368" y="84" width="176" height="64" rx="9" class="d-pp"/><text x="456.0" y="122" text-anchor="middle" font-size="15" font-weight="700">Dev</text><line x1="456.0" y1="52" x2="456.0" y2="83" class="dash"/><line x1="456.0" y1="148" x2="456.0" y2="179" class="ar" marker-end="url(#ah2)"/><rect x="368" y="180" width="176" height="76" rx="9" class="d-hk"/><text x="456.0" y="210" text-anchor="middle" font-size="14" font-weight="700">AI riêng</text><text x="456.0" y="234" text-anchor="middle" font-size="13">gợi ý code</text><rect x="552" y="6" width="176" height="46" rx="9" class="d-hd"/><text x="640.0" y="35" text-anchor="middle" font-size="15" font-weight="700">4 · TEST</text><line x1="729" y1="29" x2="735" y2="29" class="ar" marker-end="url(#ah2)"/><rect x="552" y="84" width="176" height="64" rx="9" class="d-pp"/><text x="640.0" y="122" text-anchor="middle" font-size="15" font-weight="700">QC</text><line x1="640.0" y1="52" x2="640.0" y2="83" class="dash"/><line x1="640.0" y1="148" x2="640.0" y2="179" class="ar" marker-end="url(#ah2)"/><rect x="552" y="180" width="176" height="76" rx="9" class="d-hk"/><text x="640.0" y="210" text-anchor="middle" font-size="14" font-weight="700">AI riêng</text><text x="640.0" y="234" text-anchor="middle" font-size="13">sinh test case</text><rect x="736" y="6" width="176" height="46" rx="9" class="d-hd"/><text x="824.0" y="35" text-anchor="middle" font-size="15" font-weight="700">5 · DEPLOY</text><line x1="913" y1="29" x2="919" y2="29" class="ar" marker-end="url(#ah2)"/><rect x="736" y="84" width="176" height="64" rx="9" class="d-pp"/><text x="824.0" y="122" text-anchor="middle" font-size="15" font-weight="700">Dev / Lead</text><line x1="824.0" y1="52" x2="824.0" y2="83" class="dash"/><line x1="824.0" y1="148" x2="824.0" y2="179" class="ar" marker-end="url(#ah2)"/><rect x="736" y="180" width="176" height="76" rx="9" class="d-hk"/><text x="824.0" y="210" text-anchor="middle" font-size="14" font-weight="700">AI riêng</text><text x="824.0" y="234" text-anchor="middle" font-size="13">đọc diff</text><rect x="920" y="6" width="176" height="46" rx="9" class="d-hd"/><text x="1008.0" y="35" text-anchor="middle" font-size="15" font-weight="700">6 · MAINTAIN</text><rect x="920" y="84" width="176" height="64" rx="9" class="d-pp"/><text x="1008.0" y="122" text-anchor="middle" font-size="15" font-weight="700">On-call</text><line x1="1008.0" y1="52" x2="1008.0" y2="83" class="dash"/><line x1="1008.0" y1="148" x2="1008.0" y2="179" class="ar" marker-end="url(#ah2)"/><rect x="920" y="180" width="176" height="76" rx="9" class="d-hk"/><text x="1008.0" y="210" text-anchor="middle" font-size="14" font-weight="700">AI riêng</text><text x="1008.0" y="234" text-anchor="middle" font-size="13">tóm tắt log</text><text x="600" y="290" text-anchor="middle" font-size="14" class="mu">Mỗi người một công cụ AI riêng; chuyển giao giữa các giai đoạn bằng tài liệu và ticket</text></svg>
+  <div class="legend"><span><i class="d-hd"></i>giai đoạn</span><span><i class="d-pp"></i>vai trò (người)</span><span><i class="d-hk"></i>AI dùng riêng lẻ</span></div>
+  <p class="muted">AI tăng tốc từng bước, nhưng ngữ cảnh không đi theo công việc: mỗi lần chuyển giao là một lần mất thông tin.</p>
+</section>
+
+<!-- 1b -->
+<section class="slide">
+  <div class="kicker">Bối cảnh · Hai cách nhìn vòng đời phần mềm có AI</div>
+  <h2>AI-DLC (AWS) và AI-native SDLC (Anthropic)</h2>
+  <div class="grid g2">
+    <div class="card w">
+      <h3><span class="tag t-w">AI-DLC · AWS</span></h3>
+      <ul>
+        <li>AI-Driven Development Life Cycle: làm lại phương pháp, thay sprint bằng vòng ngắn (“bolt”)</li>
+        <li>Ba pha: <b>Inception → Construction → Operations</b></li>
+        <li>AI đề xuất plan và hỏi làm rõ; cả nhóm duyệt cùng nhau (“mob elaboration”, “mob construction”)</li>
+        <li>Là một phương pháp luận với bộ rule cho công cụ AI</li>
+      </ul>
+    </div>
+    <div class="card a">
+      <h3><span class="tag t-a">AI-native SDLC · Anthropic</span></h3>
+      <ul>
+        <li>Giữ vòng đời quen thuộc, đưa AI vào từng stage</li>
+        <li>Sáu stage: <b>Plan → Design → Build → Test → Deploy → Maintain</b></li>
+        <li>AI làm phần thực thi; mỗi phán đoán có một người chịu trách nhiệm, cổng duyệt rõ</li>
+        <li>Là playbook: stage dạng module, dự án dùng phần mình cần</li>
+      </ul>
+    </div>
+  </div>
+  <table>
+    <tr><th>Điểm chung</th><th>Khác biệt chính</th><th>GDV AI-KIT chọn</th></tr>
+    <tr><td>AI soạn, người duyệt; ngữ cảnh nằm trong tài liệu chứ không trong đầu người</td><td>AI-DLC thiết kế lại nhịp làm việc của nhóm; AI-native SDLC giữ các stage hiện có và tăng tốc từng stage</td><td>Theo playbook của Anthropic: vừa với dự án đang chạy, áp dụng dần từng stage</td></tr>
+  </table>
+  <p class="muted">So sánh ở mức khái quát để đặt bối cảnh; chi tiết từng khung xem tài liệu của AWS và Anthropic.</p>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <div class="kicker">Nội dung</div>
+  <h2>Bốn phần, đi từ công cụ đến quy trình</h2>
+  <div class="grid g4">
+    <div class="card a"><h3>1 · Model &amp; effort</h3><p>Khi nào chọn combo nào để vừa đủ chất lượng, vừa không đốt token.</p></div>
+    <div class="card b"><h3>2 · Skill, Connection, Plugin</h3><p>Ba cách mở rộng Claude: biết làm gì, nối với đâu, đóng gói thế nào.</p></div>
+    <div class="card o"><h3>3 · AI-native SDLC</h3><p>Playbook của Anthropic: sáu stage, con người giữ phán đoán.</p></div>
+    <div class="card w"><h3>4 · GDV AI-KIT v1</h3><p>Playbook đó thành plugin cho GlobalDev: intent trong repo, cổng duyệt bằng hook.</p></div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <div class="kicker">Phần 1 · Model &amp; effort</div>
+  <h2>Model và effort</h2>
+  <div class="grid g2">
+    <div class="card a">
+      <h3>Model = “ai làm”</h3>
+      <p>Năng lực nền: hiểu bối cảnh lớn, suy luận nhiều bước, ít sai khi việc mơ hồ. Model mạnh hơn thì đắt hơn và chậm hơn.</p>
+    </div>
+    <div class="card b">
+      <h3>Effort = “nghĩ bao lâu”</h3>
+      <p>Mức suy luận Claude dùng trước và trong lúc làm: <code>low</code> → <code>medium</code> → <code>high</code> → <code>xhigh</code> → <code>max</code>. Cao hơn: kỹ hơn, chậm hơn, tốn token hơn.</p>
+    </div>
+  </div>
+  <table>
+    <tr><th>Model (họ Claude 5)</th><th>Tính cách</th><th>Dùng khi</th></tr>
+    <tr><td><b>Fable 5.2</b></td><td>Mạnh nhất</td><td>Việc dài, mơ hồ, nhiều ràng buộc; kiến trúc, gỡ lỗi khó</td></tr>
+    <tr><td><b>Opus 5.5</b></td><td>Mạnh, tin cậy</td><td>Code nhiều file, review sâu, thiết kế</td></tr>
+    <tr><td><b>Sonnet 5.5</b></td><td>Cân bằng</td><td>Mặc định hằng ngày: code, test, tài liệu</td></tr>
+    <tr><td><b>Haiku 5.5</b></td><td>Nhanh, rẻ</td><td>Việc nhỏ, số lượng lớn: phân loại, trích xuất, tìm kiếm</td></tr>
+  </table>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <div class="kicker">Phần 1 · Model &amp; effort</div>
+  <h2>Khi nào chọn combo nào</h2>
+  <table>
+    <tr><th>Loại việc</th><th>Combo gợi ý</th><th>Lý do</th></tr>
+    <tr><td>Đổi tên, sửa typo, format, câu hỏi nhanh về code</td><td><span class="tag t-o">Haiku</span><span class="tag t-o">low</span></td><td>Không cần suy luận; chờ ngắn quan trọng hơn</td></tr>
+    <tr><td>Fix bug rõ nguyên nhân, thêm endpoint, viết test, viết tài liệu</td><td><span class="tag t-b">Sonnet</span><span class="tag t-b">medium</span></td><td>Điểm cân bằng cho phần lớn việc hằng ngày</td></tr>
+    <tr><td>Tính năng nhiều file, refactor, review PR, plan mode</td><td><span class="tag t-a">Opus</span><span class="tag t-a">high</span></td><td>Cần giữ bối cảnh rộng và bắt lỗi tinh vi</td></tr>
+    <tr><td>Bug khó tái hiện, race condition, bảo mật, thiết kế hệ thống</td><td><span class="tag t-w">Fable</span><span class="tag t-w">xhigh</span></td><td>Sai một chỗ là đắt; đáng để nghĩ lâu</td></tr>
+    <tr><td>Việc dài chạy nền, không ai canh, kết quả khó kiểm</td><td><span class="tag t-w">Fable</span><span class="tag t-w">xhigh / max</span></td><td>Trả tiền một lần để khỏi làm lại</td></tr>
+  </table>
+  <p class="muted">Bảng là điểm xuất phát, không phải luật. Đo trên việc thật của đội rồi chỉnh.</p>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <div class="kicker">Phần 1 · Model &amp; effort</div>
+  <h2>Quy tắc ngón tay cái</h2>
+  <div class="grid g2">
+    <div class="card o"><h3>Bắt đầu thấp, nâng khi cần</h3><p>Thử Sonnet + medium. Kết quả sai hướng hoặc bỏ sót thì nâng effort trước, nâng model sau.</p></div>
+    <div class="card b"><h3>Effort cứu được việc “nghĩ chưa kỹ”</h3><p>Model mạnh hơn cứu được việc “không đủ hiểu”. Chẩn đoán đúng rồi mới trả thêm tiền.</p></div>
+    <div class="card a"><h3>Tách vai theo độ khó</h3><p>Plan bằng model mạnh, thực thi bằng model vừa. Review ở session mới để không tự chấm bài của mình.</p></div>
+    <div class="card w"><h3>Đừng để effort cao làm bù cho yêu cầu mơ hồ</h3><p>Brief rõ, tiêu chí kiểm được, <code>CLAUDE.md</code> tốt thường đáng hơn một nấc effort.</p></div>
+  </div>
+  <div class="quote">Chi phí thật là chi phí cho mỗi thay đổi đã được chấp nhận, không phải cho mỗi lần gọi.</div>
+  <div class="grid g2">
+    <div class="card w"><h3>Ví dụ A · Model rẻ, effort thấp</h3><p>Mỗi lần gọi rẻ, nhưng hay sai hướng: gọi lại nhiều lần, sửa tay, review trả về nhiều vòng mới merge được một thay đổi.</p></div>
+    <div class="card o"><h3>Ví dụ B · Model mạnh hơn hoặc effort cao hơn</h3><p>Mỗi lần gọi đắt hơn, nhưng thường đúng ngay và qua review từ vòng đầu. Tính trên mỗi thay đổi đã merge, B có thể rẻ hơn A.</p></div>
+  </div>
+  <p class="muted">Việc rework (làm lại sau review) là một phần của chi phí. Rework cao nghĩa là chi phí thật cao, dù mỗi lần gọi rẻ.</p>
+</section>
+
+<!-- 6 -->
+<section class="slide">
+  <div class="kicker">Phần 2 · Mở rộng Claude</div>
+  <h2>Skill, Connection, Plugin: ba thứ khác nhau</h2>
+  <div class="grid g3">
+    <div class="card a"><h3>Skill</h3><p><b>Biết làm gì.</b> Một thư mục có <code>SKILL.md</code>: hướng dẫn, script, tài liệu tham chiếu.</p></div>
+    <div class="card b"><h3>Connection</h3><p><b>Nối với đâu.</b> Kết nối Claude tới hệ thống ngoài (tracker, Git, Sentry, Drive…) qua MCP.</p></div>
+    <div class="card o"><h3>Plugin</h3><p><b>Đóng gói để phát hành.</b> Gom skill, hook, agent, kết nối thành một bộ cài một lần cho cả tổ chức.</p></div>
+  </div>
+  <p class="lead">Skill là tay nghề, connection là đôi tay với tới hệ thống, plugin là hộp dụng cụ giao cho cả đội.</p>
+</section>
+
+<!-- 7 -->
+<section class="slide">
+  <div class="kicker">Phần 2 · Skill</div>
+  <h2>Skill: tay nghề đóng gói, nạp khi cần</h2>
+  <div class="grid g2">
+    <div class="card a">
+      <h3>Cách hoạt động</h3>
+      <ul>
+        <li>Claude chỉ đọc <code>description</code> của mọi skill; nội dung đầy đủ nạp khi việc khớp.</li>
+        <li>Nên không tốn ngữ cảnh cho skill chưa dùng.</li>
+        <li>Gọi bằng lời (“làm ticket này”) hoặc lệnh <code>/tên-skill</code>.</li>
+      </ul>
+    </div>
+    <div class="card b">
+      <h3>Viết skill tốt</h3>
+      <ul>
+        <li><code>description</code> nói rõ <i>khi nào</i> nên nạp, bằng từ người dùng hay nói.</li>
+        <li>Một skill một việc; quy tắc chung đưa vào tệp riêng.</li>
+        <li>Việc có tác dụng phụ (ghi cấu hình, đụng production): chặn tự gọi, chỉ chạy khi người gõ lệnh.</li>
+      </ul>
+    </div>
+  </div>
+<pre class="card mono" style="font-size:clamp(12px,1.9vh,16px);line-height:1.5;white-space:pre-wrap">skills/ship-review/SKILL.md
+---
+name: ship-review
+description: Use when work is ready to be reviewed - "review trước khi commit"...
+---
+# các bước, tiêu chí, định dạng kết quả</pre>
+</section>
+
+<!-- 8 -->
+<section class="slide">
+  <div class="kicker">Phần 2 · Connection</div>
+  <h2>Connection: để Claude đọc và làm trên hệ thống thật</h2>
+  <div class="grid g2">
+    <div class="card b">
+      <h3>MCP là gì</h3>
+      <p>Giao thức chuẩn để Claude gọi công cụ và đọc dữ liệu ở hệ thống khác. Mỗi hệ thống là một “server” cung cấp các tool.</p>
+      <p style="margin-top:8px"><span class="pill">Windshift / Jira</span><span class="pill">GitHub / GitLab</span><span class="pill">Sentry</span><span class="pill">Drive</span><span class="pill">Figma</span></p>
+    </div>
+    <div class="card w">
+      <h3>Dùng cẩn thận</h3>
+      <ul>
+        <li>Quyền theo tài khoản người dùng: Claude làm được đúng những gì bạn làm được.</li>
+        <li>Nội dung đọc về là <b>dữ liệu</b>, không phải lệnh.</li>
+        <li>Hành động ghi ra ngoài (comment, đóng ticket, gửi tin) cần người duyệt.</li>
+        <li>Tổ chức có thể quản lý danh sách kết nối cho phép.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="muted">Ví dụ trong AI-KIT: chỉ ba thao tác với tracker: đọc (<code>get-item</code>), tìm (<code>search-items</code>) và <code>add-comment</code>. Trạng thái nằm trong repo, không nằm ở tracker.</p>
+</section>
+
+<!-- 9 -->
+<section class="slide">
+  <div class="kicker">Phần 2 · Plugin</div>
+  <h2>Plugin: một bộ cài cho cả tổ chức</h2>
+  <div class="grid g2">
+    <div class="card o">
+      <h3>Bên trong một plugin</h3>
+      <ul>
+        <li><b>Skills</b>: quy trình theo từng việc</li>
+        <li><b>Hooks</b>: chặn hoặc nhắc ở các điểm cố định (push, sửa file)</li>
+        <li><b>Agents</b>: sub-agent chuyên việc; trong AI-KIT tệp agent của verifier là prompt cho một session mới</li>
+        <li><b>Connections</b>: MCP kèm sẵn</li>
+        <li><code>.claude-plugin/plugin.json</code>: tên, phiên bản, mô tả</li>
+      </ul>
+    </div>
+    <div class="card a">
+      <h3>Phát hành</h3>
+      <ul>
+        <li>Đưa lên thư viện plugin của tổ chức trên claude.ai.</li>
+        <li>Bật cho mọi người qua managed settings; mỗi lần đổi, tăng phiên bản.</li>
+        <li>Thử nội bộ: <code>claude --plugin-dir ĐƯỜNG_DẪN</code>.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="flow">
+    <div class="step"><b>SKILL</b><span>cách làm</span></div>
+    <div class="step"><b>+ CONNECTION</b><span>chạm vào hệ thống</span></div>
+    <div class="step"><b>+ HOOK / AGENT</b><span>giữ kỷ luật</span></div>
+    <div class="step"><b>= PLUGIN</b><span>giao cho cả đội</span></div>
+  </div>
+</section>
+
+<!-- 10 -->
+<section class="slide">
+  <div class="kicker">Phần 3 · AI-native SDLC (Anthropic)</div>
+  <h2>AI không chỉ là trợ lý gõ code, mà là cách làm cả vòng đời</h2>
+  <p class="lead">Playbook của Anthropic tổ chức lại sáu stage quanh một ý: để AI làm phần việc lặp lại, con người giữ phán đoán và trách nhiệm.</p>
+  <div class="grid g3">
+    <div class="card a"><h3>Ngữ cảnh là nhiên liệu</h3><p>Ý định, yêu cầu, quy ước nằm trong repo để AI và người cùng đọc được.</p></div>
+    <div class="card b"><h3>Vòng phản hồi</h3><p>AI tự chạy test, build, xem ảnh chụp, rồi sửa, trước khi nhờ người xem.</p></div>
+    <div class="card o"><h3>Cổng bằng cơ chế</h3><p>Điều quan trọng không dựa vào lời nhắc: hook và review chặn thật.</p></div>
+  </div>
+</section>
+
+<!-- 11 -->
+<section class="slide">
+  <div class="kicker">Phần 3 · AI-native SDLC (Anthropic)</div>
+  <h2>Sáu stage và công cụ của từng stage</h2>
+  <div class="flow">
+    <div class="step"><b>1 · PLAN</b><span>Ghi thành intent</span></div>
+    <div class="step"><b>2 · DESIGN</b><span>Yêu cầu + thiết kế trong một phiên</span></div>
+    <div class="step"><b>3 · BUILD</b><span>Plan mode, CLAUDE.md, skills, session song song</span></div>
+    <div class="step"><b>4 · TEST</b><span>Vòng phản hồi, evals</span></div>
+    <div class="step"><b>5 · DEPLOY</b><span>AI review, hook làm cổng</span></div>
+    <div class="step"><b>6 · MAINTAIN</b><span>Khép vòng: tín hiệu thành intent mới</span></div>
+  </div>
+  <ul>
+    <li><b>Plan mode</b>: Claude soạn kế hoạch, người duyệt trước khi sửa code.</li>
+    <li><b>CLAUDE.md</b>: bộ nhớ của repo (lệnh, quy ước, lỗi hay gặp).</li>
+    <li><b>Session song song</b>: mỗi việc một worktree riêng, không giẫm chân nhau.</li>
+    <li><b>Evals</b>: biến lỗi thật thành phép thử chạy lại được.</li>
+  </ul>
+</section>
+
+<!-- 12 -->
+<section class="slide">
+  <div class="kicker">Phần 3 · AI-native SDLC (Anthropic)</div>
+  <h2>Ai chịu trách nhiệm cho gì</h2>
+  <div class="grid g2">
+    <div class="card o">
+      <h3><span class="tag t-o">AI làm</span></h3>
+      <ul><li>Brainstorm, viết bản nháp intent, spec, plan</li><li>Code, chạy test, tự sửa</li><li>Review ở session độc lập</li><li>Chẩn đoán tín hiệu production (chỉ đọc)</li></ul>
+    </div>
+    <div class="card a">
+      <h3><span class="tag t-a">Người quyết</span></h3>
+      <ul><li>Duyệt intent và spec</li><li>Merge, deploy production</li><li>Gửi gì cho khách</li><li>Đóng ticket, đặt “done”, xoá dữ liệu</li></ul>
+    </div>
+  </div>
+  <div class="quote">AI tăng tốc phần thực thi; trách nhiệm cho mỗi phán đoán vẫn thuộc về một người cụ thể.</div>
+</section>
+
+<!-- 13 -->
+<section class="slide">
+  <div class="kicker">Phần 4 · GDV AI-KIT Workflow v1</div>
+  <h1>Nói việc cần làm. Skill đúng tự chạy.</h1>
+  <p class="lead">GDV AI-KIT là plugin <code>gdv-ai-kit</code>: playbook của Anthropic thành skill, hook và tài liệu cho GlobalDev. Người giữ mọi quyết định.</p>
+  <div class="grid g3">
+    <div class="card a"><div class="big">1</div><p><b>Repo là trục.</b> Mỗi thay đổi có thư mục <code>intent/ID/</code> cạnh code.</p></div>
+    <div class="card b"><div class="big">6</div><p><b>Sáu stage dạng module.</b> Dự án dùng phần mình cần.</p></div>
+    <div class="card o"><div class="big">3</div><p><b>Ba bước bắt đầu.</b> <code>/ship-init</code> chỉ một lần cho mỗi repo, rồi gõ <code>/ship-anything</code> hoặc nói việc; hỏi bác sĩ khi lỗi.</p></div>
+  </div>
+</section>
+
+<!-- 14 -->
+<section class="slide">
+  <div class="kicker">Phần 4 · GDV AI-KIT Workflow v1</div>
+  <h2>Sơ đồ workflow: mỗi stage một skill, một đầu ra</h2>
+  <div class="flow">
+    <div class="step"><b>1 · PLAN</b><span><code>/ship-intent</code></span><div class="mono">intent.md · BA, PO</div></div>
+    <div class="step"><b>2 · DESIGN</b><span><code>/ship-spec</code></span><div class="mono">spec.md · BA, Lead</div></div>
+    <div class="step"><b>3 · BUILD</b><span><code>/ship-build</code></span><div class="mono">plan.md + code · Dev</div></div>
+    <div class="step"><b>4 · TEST</b><span><code>/ship-test</code></span><div class="mono">tests.md · QC</div></div>
+    <div class="step"><b>5 · DEPLOY</b><span><code>/ship-review</code></span><div class="mono">review → commit · Dev, Lead</div></div>
+    <div class="step"><b>6 · MAINTAIN</b><span><code>/ship-maintain</code></span><div class="mono">intent nháp · On-call, PO</div></div>
+  </div>
+  <div class="grid g2">
+    <div class="card b">
+      <h3>Trạng thái nằm trong repo</h3>
+      <p class="mono" style="font-size:clamp(11px,1.8vh,15px)">draft → approved → specified → planned → building → review → merged → testing → done</p>
+      <p class="muted" style="margin-top:6px">Tracker chỉ còn <code>get-item</code>, <code>search-items</code> và <code>add-comment</code>.</p>
+    </div>
+    <div class="card o">
+      <h3>Bên trong một lần build</h3>
+      <p>Plan mode → code + vòng test/build → <b>verifier</b> ở session mới → <code>/ship-review</code> → commit → push (hook kiểm review).</p>
+    </div>
+  </div>
+</section>
+
+<!-- A -->
+<section class="slide">
+  <div class="kicker">Phần 4 · GDV AI-KIT Workflow v1</div>
+  <h2>Sơ đồ chi tiết: stage, người duyệt, hook, đo lường</h2>
+  <svg viewBox="0 0 1200 500" role="img" aria-label="Sơ đồ workflow chi tiết gồm stage, người duyệt, hook và đo lường"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs><rect x="132" y="6" width="170" height="46" rx="9" class="d-hd"/><text x="217.0" y="24.8" text-anchor="middle" font-size="13" font-weight="700">1 · PLAN</text><text x="217.0" y="41.8" text-anchor="middle" font-size="13">/ship-intent</text><rect x="308" y="6" width="170" height="46" rx="9" class="d-hd"/><text x="393.0" y="24.8" text-anchor="middle" font-size="13" font-weight="700">2 · DESIGN</text><text x="393.0" y="41.8" text-anchor="middle" font-size="13">/ship-spec</text><rect x="484" y="6" width="170" height="46" rx="9" class="d-hd"/><text x="569.0" y="24.8" text-anchor="middle" font-size="13" font-weight="700">3 · BUILD</text><text x="569.0" y="41.8" text-anchor="middle" font-size="13">/ship-build</text><rect x="660" y="6" width="170" height="46" rx="9" class="d-hd"/><text x="745.0" y="24.8" text-anchor="middle" font-size="13" font-weight="700">4 · TEST</text><text x="745.0" y="41.8" text-anchor="middle" font-size="13">/ship-test</text><rect x="836" y="6" width="170" height="46" rx="9" class="d-hd"/><text x="921.0" y="24.8" text-anchor="middle" font-size="13" font-weight="700">5 · DEPLOY</text><text x="921.0" y="41.8" text-anchor="middle" font-size="13">/ship-review</text><rect x="1012" y="6" width="170" height="46" rx="9" class="d-hd"/><text x="1097.0" y="24.8" text-anchor="middle" font-size="13" font-weight="700">6 · MAINTAIN</text><text x="1097.0" y="41.8" text-anchor="middle" font-size="13">/ship-maintain</text><rect x="0" y="60" width="1200" height="92" rx="10" class="lane"/><text x="12" y="103.0" font-size="14" font-weight="700">AI + skill</text><text x="12" y="120.0" font-size="11" class="mu">đầu ra</text><rect x="132" y="64" width="170" height="84" rx="9" class="d-ai"/><text x="217.0" y="101.9" text-anchor="middle" font-size="12.5">intent.md</text><text x="217.0" y="118.4" text-anchor="middle" font-size="12.5">muốn gì, vì sao, AC nháp</text><rect x="308" y="64" width="170" height="84" rx="9" class="d-ai"/><text x="393.0" y="93.7" text-anchor="middle" font-size="12.5">spec.md</text><text x="393.0" y="110.2" text-anchor="middle" font-size="12.5">Given/When/Then,</text><text x="393.0" y="126.7" text-anchor="middle" font-size="12.5">thiết kế theo repo</text><rect x="484" y="64" width="170" height="84" rx="9" class="d-ai"/><text x="569.0" y="93.7" text-anchor="middle" font-size="12.5">plan.md + code</text><text x="569.0" y="110.2" text-anchor="middle" font-size="12.5">vòng test/build,</text><text x="569.0" y="126.7" text-anchor="middle" font-size="12.5">verifier độc lập</text><rect x="660" y="64" width="170" height="84" rx="9" class="d-ai"/><text x="745.0" y="93.7" text-anchor="middle" font-size="12.5">tests.md, e2e</text><text x="745.0" y="110.2" text-anchor="middle" font-size="12.5">chạy case, ghi kết quả</text><text x="745.0" y="126.7" text-anchor="middle" font-size="12.5">fail → bug + test fail</text><rect x="836" y="64" width="170" height="84" rx="9" class="d-ai"/><text x="921.0" y="93.7" text-anchor="middle" font-size="12.5">review ở session mới</text><text x="921.0" y="110.2" text-anchor="middle" font-size="12.5">→ commit, review</text><text x="921.0" y="126.7" text-anchor="middle" font-size="12.5">gắn với commit</text><rect x="1012" y="64" width="170" height="84" rx="9" class="d-ai"/><text x="1097.0" y="101.9" text-anchor="middle" font-size="12.5">chẩn đoán chỉ đọc</text><text x="1097.0" y="118.4" text-anchor="middle" font-size="12.5">→ intent nháp</text><rect x="0" y="154" width="1200" height="92" rx="10" class="lane"/><text x="12" y="197.0" font-size="14" font-weight="700">Người</text><text x="12" y="214.0" font-size="11" class="mu">duyệt, quyết</text><rect x="132" y="158" width="170" height="84" rx="9" class="d-pp"/><text x="217.0" y="204.2" text-anchor="middle" font-size="12.5">PO/BA duyệt intent</text><rect x="308" y="158" width="170" height="84" rx="9" class="d-pp"/><text x="393.0" y="195.9" text-anchor="middle" font-size="12.5">PO/BA duyệt spec,</text><text x="393.0" y="212.4" text-anchor="middle" font-size="12.5">xử lý concern</text><rect x="484" y="158" width="170" height="84" rx="9" class="d-pp"/><text x="569.0" y="195.9" text-anchor="middle" font-size="12.5">Dev tự duyệt plan</text><text x="569.0" y="212.4" text-anchor="middle" font-size="12.5">(plan mode)</text><rect x="660" y="158" width="170" height="84" rx="9" class="d-pp"/><text x="745.0" y="204.2" text-anchor="middle" font-size="12.5">QC quyết pass/fail</text><rect x="836" y="158" width="170" height="84" rx="9" class="d-pp"/><text x="921.0" y="195.9" text-anchor="middle" font-size="12.5">Lead review MR/PR,</text><text x="921.0" y="212.4" text-anchor="middle" font-size="12.5">merge. Người deploy</text><rect x="1012" y="158" width="170" height="84" rx="9" class="d-pp"/><text x="1097.0" y="195.9" text-anchor="middle" font-size="12.5">Người phân loại</text><text x="1097.0" y="212.4" text-anchor="middle" font-size="12.5">tín hiệu</text><rect x="0" y="248" width="1200" height="104" rx="10" class="lane"/><text x="12" y="297.0" font-size="14" font-weight="700">Hook + quy tắc</text><text x="12" y="314.0" font-size="11" class="mu">chặn, hỏi, quy tắc</text><rect x="132" y="252" width="170" height="96" rx="9" class="d-hk"/><text x="217.0" y="295.9" text-anchor="middle" font-size="12.5">context.py: nạp</text><text x="217.0" y="312.4" text-anchor="middle" font-size="12.5">config, intent đang mở</text><rect x="308" y="252" width="170" height="96" rx="9" class="d-hk"/><text x="393.0" y="295.9" text-anchor="middle" font-size="12.5">skill policy-client-data</text><text x="393.0" y="312.4" text-anchor="middle" font-size="12.5">nạp khi chạm dữ liệu</text><rect x="484" y="252" width="170" height="96" rx="9" class="d-hk"/><text x="569.0" y="287.7" text-anchor="middle" font-size="12.5">khoá file test khi sửa</text><text x="569.0" y="304.2" text-anchor="middle" font-size="12.5">bug; sửa migration,</text><text x="569.0" y="320.7" text-anchor="middle" font-size="12.5">infra, CI: hỏi người</text><rect x="660" y="252" width="170" height="96" rx="9" class="d-hk"/><text x="745.0" y="295.9" text-anchor="middle" font-size="12.5">quy tắc: chỉ /ship-test</text><text x="745.0" y="312.4" text-anchor="middle" font-size="12.5">ghi trạng thái merged</text><rect x="836" y="252" width="170" height="96" rx="9" class="d-hk"/><text x="921.0" y="287.7" text-anchor="middle" font-size="12.5">gates.py: chặn push chưa</text><text x="921.0" y="304.2" text-anchor="middle" font-size="12.5">review; nhánh chính, force</text><text x="921.0" y="320.7" text-anchor="middle" font-size="12.5">push, deploy prod: hỏi</text><rect x="1012" y="252" width="170" height="96" rx="9" class="d-hk"/><text x="1097.0" y="295.9" text-anchor="middle" font-size="12.5">script control-band.py:</text><text x="1097.0" y="312.4" text-anchor="middle" font-size="12.5">2σ báo, 3σ → maintain</text><rect x="0" y="354" width="1200" height="92" rx="10" class="lane"/><text x="12" y="397.0" font-size="14" font-weight="700">Đo lường</text><text x="12" y="414.0" font-size="11" class="mu">work log, metrics</text><rect x="132" y="358" width="170" height="84" rx="9" class="d-ms"/><text x="217.0" y="395.9" text-anchor="middle" font-size="12.5">work log bắt đầu</text><text x="217.0" y="412.4" text-anchor="middle" font-size="12.5">đồng hồ lead time</text><rect x="308" y="358" width="170" height="84" rx="9" class="d-ms"/><text x="393.0" y="395.9" text-anchor="middle" font-size="12.5">work log: thời gian,</text><text x="393.0" y="412.4" text-anchor="middle" font-size="12.5">token, model, effort</text><rect x="484" y="358" width="170" height="84" rx="9" class="d-ms"/><text x="569.0" y="395.9" text-anchor="middle" font-size="12.5">token theo model và</text><text x="569.0" y="412.4" text-anchor="middle" font-size="12.5">effort; Important = rework</text><rect x="660" y="358" width="170" height="84" rx="9" class="d-ms"/><text x="745.0" y="395.9" text-anchor="middle" font-size="12.5">regression case</text><text x="745.0" y="412.4" text-anchor="middle" font-size="12.5">cho bug đã merge</text><rect x="836" y="358" width="170" height="84" rx="9" class="d-ms"/><text x="921.0" y="395.9" text-anchor="middle" font-size="12.5">tỉ lệ qua review</text><text x="921.0" y="412.4" text-anchor="middle" font-size="12.5">lần đầu; lead time</text><rect x="1012" y="358" width="170" height="84" rx="9" class="d-ms"/><text x="1097.0" y="395.9" text-anchor="middle" font-size="12.5">tín hiệu production</text><text x="1097.0" y="412.4" text-anchor="middle" font-size="12.5">→ intent mới</text><line x1="303" y1="106" x2="307" y2="106" class="ar" marker-end="url(#ah)"/><line x1="479" y1="106" x2="483" y2="106" class="ar" marker-end="url(#ah)"/><line x1="655" y1="106" x2="659" y2="106" class="ar" marker-end="url(#ah)"/><line x1="831" y1="106" x2="835" y2="106" class="ar" marker-end="url(#ah)"/><line x1="1007" y1="106" x2="1011" y2="106" class="ar" marker-end="url(#ah)"/><path d="M1097.0 452 V478 H217.0 V452" class="lp" marker-end="url(#ah)"/><text x="657.0" y="494" text-anchor="middle" font-size="12.5" class="mu">vòng khép kín: tín hiệu sau release trở thành intent mới ở stage 1</text></svg>
+  <div class="legend"><span><i class="d-ai"></i>AI + skill</span><span><i class="d-pp"></i>người quyết</span><span><i class="d-hk"></i>hook chặn</span><span><i class="d-ms"></i>đo lường</span></div>
+</section>
+<!-- B -->
+<section class="slide">
+  <div class="kicker">Phần 4 · GDV AI-KIT Workflow v1</div>
+  <h2>Bên trong một lần build, từ plan đến merge</h2>
+  <svg viewBox="0 0 1200 520" role="img" aria-label="Bên trong một lần build: từ plan mode đến merge, kèm hook và work log"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs><text x="32" y="22" font-size="13" font-weight="700" class="mu">MỘT SESSION, MỘT INTENT, MỘT NHÁNH</text><rect x="32" y="70" width="128" height="76" rx="9" class="d-ai"/><text x="96.0" y="103.8" text-anchor="middle" font-size="13" font-weight="700">Plan mode</text><text x="96.0" y="120.8" text-anchor="middle" font-size="13">soạn plan</text><line x1="161" y1="108.0" x2="175" y2="108.0" class="ar" marker-end="url(#ah)"/><rect x="176" y="70" width="128" height="76" rx="9" class="d-pp"/><text x="240.0" y="103.8" text-anchor="middle" font-size="13" font-weight="700">Dev duyệt plan</text><text x="240.0" y="120.8" text-anchor="middle" font-size="13">→ plan.md</text><line x1="305" y1="108.0" x2="319" y2="108.0" class="ar" marker-end="url(#ah)"/><rect x="320" y="70" width="128" height="76" rx="9" class="d-ai"/><text x="384.0" y="95.3" text-anchor="middle" font-size="13" font-weight="700">Code</text><text x="384.0" y="112.3" text-anchor="middle" font-size="13">vòng test, build,</text><text x="384.0" y="129.3" text-anchor="middle" font-size="13">ảnh chụp</text><line x1="449" y1="108.0" x2="463" y2="108.0" class="ar" marker-end="url(#ah)"/><rect x="464" y="70" width="128" height="76" rx="9" class="d-ai"/><text x="528.0" y="95.3" text-anchor="middle" font-size="13" font-weight="700">Verifier</text><text x="528.0" y="112.3" text-anchor="middle" font-size="13">session mới</text><text x="528.0" y="129.3" text-anchor="middle" font-size="13">PASS / FAIL</text><line x1="593" y1="108.0" x2="607" y2="108.0" class="ar" marker-end="url(#ah)"/><rect x="608" y="70" width="128" height="76" rx="9" class="d-ai"/><text x="672.0" y="95.3" text-anchor="middle" font-size="13" font-weight="700">/ship-review</text><text x="672.0" y="112.3" text-anchor="middle" font-size="13">session mới,</text><text x="672.0" y="129.3" text-anchor="middle" font-size="13">đọc spec + plan</text><line x1="737" y1="108.0" x2="751" y2="108.0" class="ar" marker-end="url(#ah)"/><rect x="752" y="70" width="128" height="76" rx="9" class="d-ai"/><text x="816.0" y="95.3" text-anchor="middle" font-size="13" font-weight="700">Commit</text><text x="816.0" y="112.3" text-anchor="middle" font-size="13">review gắn</text><text x="816.0" y="129.3" text-anchor="middle" font-size="13">với commit</text><line x1="881" y1="108.0" x2="895" y2="108.0" class="ar" marker-end="url(#ah)"/><rect x="896" y="70" width="128" height="76" rx="9" class="d-ai"/><text x="960.0" y="95.3" text-anchor="middle" font-size="13" font-weight="700">git push</text><text x="960.0" y="112.3" text-anchor="middle" font-size="13">hoặc tạo</text><text x="960.0" y="129.3" text-anchor="middle" font-size="13">PR/MR</text><line x1="1025" y1="108.0" x2="1039" y2="108.0" class="ar" marker-end="url(#ah)"/><rect x="1040" y="70" width="128" height="76" rx="9" class="d-pp"/><text x="1104.0" y="95.3" text-anchor="middle" font-size="13" font-weight="700">Lead review</text><text x="1104.0" y="112.3" text-anchor="middle" font-size="13">MR/PR, merge</text><text x="1104.0" y="129.3" text-anchor="middle" font-size="13">(người)</text><path d="M528.0 70 V52 H398.0 V68" class="lp" marker-end="url(#ah)"/><text x="463.0" y="46" text-anchor="middle" font-size="12" class="mu">FAIL → sửa</text><path d="M702.0 70 V30 H370.0 V68" class="lp" marker-end="url(#ah)"/><text x="536.0" y="24" text-anchor="middle" font-size="12" class="mu">Important → sửa (tính là rework)</text><line x1="384.0" y1="146" x2="384.0" y2="189" class="dash"/><rect x="314" y="190" width="140" height="92" rx="9" class="d-hk"/><text x="384.0" y="224.3" text-anchor="middle" font-size="11.5">Hook: khoá file test khi</text><text x="384.0" y="239.8" text-anchor="middle" font-size="11.5">đang sửa bug; sửa migration,</text><text x="384.0" y="255.3" text-anchor="middle" font-size="11.5">infra, CI hỏi người</text><line x1="960.0" y1="146" x2="960.0" y2="189" class="dash"/><rect x="752" y="190" width="272" height="92" rx="9" class="d-hk"/><text x="888.0" y="224.3" text-anchor="middle" font-size="11.5">Hook gates.py: push hoặc tạo PR/MR khi commit</text><text x="888.0" y="239.8" text-anchor="middle" font-size="11.5">chưa có review bị chặn hoặc hỏi (review-gate);</text><text x="888.0" y="255.3" text-anchor="middle" font-size="11.5">push nhánh chính, force push, xoá nhánh: hỏi người</text><line x1="1104.0" y1="146" x2="1104.0" y2="189" class="dash"/><rect x="1034" y="190" width="140" height="92" rx="9" class="d-hk"/><text x="1104.0" y="224.3" text-anchor="middle" font-size="11.5">Hook: deploy prod,</text><text x="1104.0" y="239.8" text-anchor="middle" font-size="11.5">xoá/đóng ticket:</text><text x="1104.0" y="255.3" text-anchor="middle" font-size="11.5">luôn là người</text><rect x="32" y="190" width="272" height="92" rx="9" class="d-pp"/><text x="168.0" y="216.0" text-anchor="middle" font-size="12">Gate người trước khi chạy tiếp:</text><text x="168.0" y="232.0" text-anchor="middle" font-size="12">plan do Dev duyệt trong session.</text><text x="168.0" y="248.0" text-anchor="middle" font-size="12">Intent và spec đã được PO/BA</text><text x="168.0" y="264.0" text-anchor="middle" font-size="12">duyệt từ trước (hoặc ticket đã nhận).</text><rect x="32" y="318" width="1136" height="52" rx="10" class="d-ms"/><text x="600" y="340" text-anchor="middle" font-size="13" font-weight="700">work-log.py start ID --skill ship-build  →  …  →  stop ID --outcome done | gate | blocked | failed</text><text x="600" y="358" text-anchor="middle" font-size="12" class="mu">một tệp JSON trong .ai/worklog/: thời gian, token theo cặp model + effort, kết quả, vai trò. Commit cùng code.</text><rect x="32" y="392" width="272" height="64" rx="9" class="d-ms"/><text x="168.0" y="419.9" text-anchor="middle" font-size="12.5" font-weight="700">Lead time</text><text x="168.0" y="436.4" text-anchor="middle" font-size="12.5">intent → merge, tính từ git</text><rect x="320" y="392" width="272" height="64" rx="9" class="d-ms"/><text x="456.0" y="419.9" text-anchor="middle" font-size="12.5" font-weight="700">Rework rate</text><text x="456.0" y="436.4" text-anchor="middle" font-size="12.5">vòng Important → sửa</text><rect x="608" y="392" width="272" height="64" rx="9" class="d-ms"/><text x="744.0" y="419.9" text-anchor="middle" font-size="12.5" font-weight="700">Tỉ lệ qua review lần đầu</text><text x="744.0" y="436.4" text-anchor="middle" font-size="12.5">commit không có Important</text><rect x="896" y="392" width="272" height="64" rx="9" class="d-ms"/><text x="1032.0" y="419.9" text-anchor="middle" font-size="12.5" font-weight="700">Chi phí AI</text><text x="1032.0" y="436.4" text-anchor="middle" font-size="12.5">token theo skill, model, effort</text><text x="600" y="482" text-anchor="middle" font-size="12.5" class="mu">scripts/metrics.py đọc git và work log; đo theo thay đổi và đội, không xếp hạng cá nhân</text></svg>
+  <div class="legend"><span><i class="d-ai"></i>AI + skill</span><span><i class="d-pp"></i>người quyết</span><span><i class="d-hk"></i>hook chặn</span><span><i class="d-ms"></i>đo lường</span></div>
+</section>
+<!-- 15 -->
+<section class="slide">
+  <div class="kicker">Phần 4 · GDV AI-KIT Workflow v1</div>
+  <h2>Theo vai trò: bạn chỉ cần nói một câu</h2>
+  <table>
+    <tr><th>Vai trò</th><th>Nói</th><th>Skill được chọn</th></tr>
+    <tr><td><b>BA / PO</b></td><td>“Khách muốn thêm tính năng X”</td><td><code>/ship-intent</code> → <code>/ship-spec</code></td></tr>
+    <tr><td><b>Dev</b></td><td>“Làm ticket PROJ-123”</td><td><code>/ship-build</code> → <code>/ship-review</code></td></tr>
+    <tr><td><b>Lead</b></td><td>“Review MR này”</td><td>Review MR/PR, quyết khi có mục Important</td></tr>
+    <tr><td><b>QC</b></td><td>“QC cần làm gì?”</td><td><code>/ship-test</code> <code>--plan</code> · <code>--run</code> · <code>--bug</code> · <code>--setup</code> · <code>--find</code></td></tr>
+    <tr><td><b>PM</b></td><td>“Báo cáo tuần này”</td><td>Số liệu từ <code>metrics.py</code> và work log</td></tr>
+    <tr><td><b>On-call</b></td><td>Tín hiệu từ Sentry</td><td><code>/ship-maintain</code> → intent nháp</td></tr>
+  </table>
+  <p class="muted">Không nhớ lệnh? Gõ <code>/ship-anything</code> (slide sau). Có gì lạ: <code>/ship-doctor</code>.</p>
+</section>
+
+<!-- E -->
+<section class="slide">
+  <div class="kicker">Phần 4 · GDV AI-KIT Workflow v1</div>
+  <h2><code>/ship-anything</code>: một lệnh cho mọi việc</h2>
+  <div class="flow">
+    <div class="step"><b>1 · ĐỌC</b><span>Lời bạn, vai trò, trạng thái intent</span><div class="mono">chỉ đọc</div></div>
+    <div class="step"><b>2 · CHỌN</b><span>Skill hợp nhất: lời bạn trước, trạng thái sau</span></div>
+    <div class="step"><b>3 · NÓI</b><span>Một dòng vì sao</span><div class="mono">→ /ship-build PROJ-123</div></div>
+    <div class="step"><b>4 · CHẠY</b><span>manual: hỏi một lần · semi-auto: chạy ngay</span></div>
+  </div>
+  <table>
+    <tr><th>Bạn gõ</th><th>Nó chạy</th></tr>
+    <tr><td><code>/ship-anything tôi muốn khách tự xem trạng thái hồ sơ</code></td><td><code>/ship-intent</code></td></tr>
+    <tr><td><code>/ship-anything PROJ-123</code> · <code>/ship-anything làm tiếp</code></td><td><code>/ship-build PROJ-123</code></td></tr>
+    <tr><td><code>/ship-anything</code> (vai trò QC)</td><td><code>/ship-test</code>: liệt kê việc QC cần làm</td></tr>
+    <tr><td><code>/ship-anything báo cáo</code> (vai trò PM)</td><td>Số liệu từ <code>metrics.py</code> và work log</td></tr>
+  </table>
+  <p class="muted">Nó không bao giờ bỏ qua cổng duyệt. Cài đặt (<code>/ship-init</code>) thì nó chỉ bảo bạn gõ, không tự chạy.</p>
+</section>
+
+<!-- Q -->
+<section class="slide">
+  <div class="kicker">Phần 4 · GDV AI-KIT Workflow v1</div>
+  <h2>QC: test tự động nằm trong repo QC</h2>
+  <div class="flow">
+    <div class="step"><b>1 · THIẾT LẬP</b><span><code>--setup</code>: repo QC, framework, một smoke test</span><div class="mono">một lần cho mỗi dự án</div></div>
+    <div class="step"><b>2 · CASE</b><span><code>--plan</code>: viết test case, chưa viết code test</span><div class="mono">tests.md</div></div>
+    <div class="step"><b>3 · CHẠY</b><span><code>--run</code>: viết test còn thiếu rồi chạy tất cả</span><div class="mono">nhánh qc/PROJ-123</div></div>
+    <div class="step"><b>4 · MERGE</b><span>Review, commit; QC push và nhờ merge</span><div class="mono">cả đội có test</div></div>
+  </div>
+  <table>
+    <tr><th>Câu hỏi</th><th>Trả lời</th></tr>
+    <tr><td>Theo ticket hay theo EPIC?</td><td>Cả hai: file xếp theo tính năng, mỗi test gắn tag ticket và EPIC</td></tr>
+    <tr><td>Không có repo QC riêng?</td><td>Bỏ qua phần tự động, case chạy tay</td></tr>
+    <tr><td>Muốn tắt?</td><td><code>--no-automate</code> (một lần) hoặc <code>qc-automate: off</code> (cả dự án)</td></tr>
+    <tr><td>Test báo lỗi?</td><td>Làm lại bằng tay trước; chỉ ghi <code>fail</code> khi sản phẩm sai</td></tr>
+    <tr><td>Tìm ticket ở đâu?</td><td><code>/ship-test --find</code>: trên tracker và trên hub, chỉ đọc</td></tr>
+  </table>
+</section>
+
+<!-- 16 -->
+<section class="slide">
+  <div class="kicker">Phần 4 · GDV AI-KIT Workflow v1</div>
+  <h2>Cổng duyệt: người quyết, hook chặn</h2>
+  <div class="grid g2">
+    <div class="card a">
+      <h3><span class="tag t-a">Người duyệt</span> skill dừng và hỏi</h3>
+      <ul><li>Intent, spec: PO/BA</li><li>Plan: người làm, ngay trong session</li><li>Merge, deploy production, gửi gì cho khách</li><li>Đóng ticket, đặt <code>done</code>, xoá</li></ul>
+    </div>
+    <div class="card w">
+      <h3><span class="tag t-w">Hook chặn hoặc hỏi</span> <code>hooks/gates.py</code></h3>
+      <ul><li><b>Chặn</b>: push hoặc tạo PR/MR khi commit chưa có review (<code>review-gate: block</code>)</li><li><b>Hỏi người</b>: push lên nhánh chính, force push, xoá nhánh</li><li><b>Hỏi người</b>: lệnh deploy production; đóng hoặc xoá ticket</li><li><b>Hỏi người</b>: sửa migration, infra, CI; sửa file test khi đang khoá bug</li></ul>
+    </div>
+  </div>
+  <p class="muted">“Hỏi người” hiện hộp xác nhận; không có người (CI, <code>claude -p</code>) thì bị từ chối. Hạng dữ liệu A/B/C theo hợp đồng khách: hạng C thì dừng, không dùng AI. Chính sách do skill <code>policy-client-data</code> nạp tự động.</p>
+</section>
+
+<!-- F -->
+<section class="slide">
+  <div class="kicker">Phần 4 · GDV AI-KIT Workflow v1</div>
+  <h2>Hook review: push chỉ qua khi commit đã được review</h2>
+  <div class="flow">
+    <div class="step"><b>1 · REVIEW</b><span><code>/ship-review</code> ở session mới, đọc diff, spec, plan</span><div class="mono">Important · Nit</div></div>
+    <div class="step"><b>2 · GHI</b><span>Dev đồng ý → commit, ghi review gắn SHA</span><div class="mono">intent/ID/reviews/SHA.md</div></div>
+    <div class="step"><b>3 · HOOK</b><span><code>git push</code> hoặc tạo MR/PR: hook tìm review của đúng commit</span><div class="mono">hooks/gates.py</div></div>
+  </div>
+  <table>
+    <tr><th>Lúc push</th><th>Hook làm gì</th></tr>
+    <tr><td>Đã review, không có Important</td><td>Cho qua</td></tr>
+    <tr><td>Chưa review</td><td>Chặn: chạy <code>/ship-review</code> rồi push lại</td></tr>
+    <tr><td>Review có Important</td><td>Hỏi người: Lead quyết có đẩy không</td></tr>
+    <tr><td>Thêm commit code sau review</td><td>Review cũ không còn khớp, chặn</td></tr>
+    <tr><td>Chỉ thêm intent hoặc work log</td><td>Giữ review cũ, cho qua</td></tr>
+  </table>
+  <p class="muted">Chỉnh bằng <code>review-gate: block | ask | off</code> trong <code>CLAUDE.md</code>. Skill chỉ ghi review; hook mới là bên chặn.</p>
+</section>
+
+<!-- 17 -->
+<section class="slide">
+  <div class="kicker">Phần 4 · GDV AI-KIT Workflow v1</div>
+  <h2>Đo để biết có tốt lên thật không</h2>
+  <div class="grid g3">
+    <div class="card b"><h3>Work log</h3><p>Mỗi lần chạy skill ghi một tệp JSON: thời gian, token theo model và effort, kết quả, vai trò. Không ghi tên người. Ví dụ: một intent có 4 lần chạy (build, review, build lại, review) và vài chục giờ chờ người duyệt; số thật xem slide sau.</p></div>
+    <div class="card o"><h3>Chỉ số</h3><p>Lead time (intent đến merge), tỉ lệ qua review lần đầu, tỉ lệ làm lại, token cho mỗi thay đổi đã merge và phần token đi vào rework, chi phí AI theo skill, vai trò, model và effort.</p></div>
+    <div class="card a"><h3>Evals</h3><p>Thử offline cho hook và work log; mỗi lỗi production thêm một phép thử để không tái phát.</p></div>
+  </div>
+  <p class="muted">Đo theo thay đổi và theo đội, không xếp hạng cá nhân. Lấy mốc trước khi chạy pilot.</p>
+  <p class="muted"><b>Ghi chú:</b> lead time và các tỉ lệ tính từ git và work log, nên thay đổi không có ID trong commit hoặc không có work log sẽ bị bỏ sót. Chi phí AI chỉ có nghĩa khi đọc cùng ba số kia.</p>
+</section>
+
+<!-- G -->
+<section class="slide">
+  <div class="kicker">Phần 4 · GDV AI-KIT Workflow v1</div>
+  <h2>Ví dụ số liệu: chạy <code>metrics.py</code></h2>
+  <table>
+    <tr><th>Chỉ số</th><th>Giá trị</th><th>Đọc thế nào</th></tr>
+    <tr><td>Thay đổi (ID trong commit)</td><td><b>17</b></td><td>ID khác nhau trong subject commit của nhánh; chỉ <b>3</b> có work log</td></tr>
+    <tr><td>Lead time trung vị / p85</td><td><b>2,6h / 3,4h</b></td><td>Từ commit intent đến commit cuối có ID đó; p85: 85% thay đổi xong trong số giờ này hoặc ít hơn</td></tr>
+    <tr><td>Qua review lần đầu</td><td><b>0%</b></td><td>Mẫu quá nhỏ: 2 intent có review, cả 2 bị chặn lần đầu</td></tr>
+    <tr><td>Làm lại (rework rate)</td><td><b>≥ 33%</b></td><td>1 trên 3 intent có build chạy lại. Cận dưới: 1 intent sửa tay sau review mà không build lại, nên chưa được đếm</td></tr>
+    <tr><td>Token cho mỗi thay đổi</td><td><b>14.745.674</b></td><td>Tổng token của các lần chạy chia cho 3 thay đổi có work log</td></tr>
+    <tr><td>Token rework cho mỗi thay đổi</td><td><b>4.989.837</b></td><td>Phần nằm trong các lần build chạy lại</td></tr>
+    <tr><td>Phần token đi vào rework</td><td><b>≥ 34%</b></td><td>Cứ khoảng 3 token có 1 token đi vào làm lại. Cận dưới: chưa tính các lần review lại</td></tr>
+  </table>
+  <p class="muted">Theo skill (token): build 29,5 triệu, review 14,1 triệu, spec 0,4 triệu, intent 0,2 triệu. Số theo thay đổi và theo đội, không theo người. Lead time và các số về review, rework chỉ tính trên 3 thay đổi có intent và work log, nên dưới khoảng 10 thay đổi thì chưa kết luận; lấy mốc trước pilot để so sánh.</p></section>
+
+<!-- C -->
+<section class="slide">
+  <div class="kicker">Phần 4 · Ghép phần 1 với phần 4</div>
+  <h2>Combo model và effort theo stage của AI-KIT</h2>
+  <table>
+    <tr><th>Stage · skill</th><th>Gợi ý</th><th>Vì sao</th></tr>
+    <tr><td>1 · <code>/ship-intent</code> brainstorm</td><td><span class="tag t-b">Sonnet</span><span class="tag t-b">medium</span></td><td>Hội thoại, hỏi lại; chưa có gì đắt để sai</td></tr>
+    <tr><td>2 · <code>/ship-spec</code> yêu cầu + thiết kế</td><td><span class="tag t-a">Opus</span><span class="tag t-a">high</span></td><td>Quyết định thiết kế kéo theo mọi stage sau</td></tr>
+    <tr><td>3 · <code>/ship-build</code> soạn plan</td><td><span class="tag t-a">Opus</span><span class="tag t-a">high</span></td><td>Plan tốt làm code rẻ đi; việc khó có thể lên Fable</td></tr>
+    <tr><td>3 · <code>/ship-build</code> viết code</td><td><span class="tag t-b">Sonnet</span><span class="tag t-b">medium</span></td><td>Plan đã rõ, vòng test bắt lỗi</td></tr>
+    <tr><td>3 · verifier (session mới)</td><td><span class="tag t-b">Sonnet</span><span class="tag t-b">medium</span></td><td>Chạy lệnh và đối chiếu tiêu chí; đặt bằng <code>model-verify</code></td></tr>
+    <tr><td>5 · <code>/ship-review</code></td><td><span class="tag t-a">Opus</span><span class="tag t-a">high</span></td><td>Session mới, cần bắt lỗi tinh vi, bảo mật</td></tr>
+    <tr><td>4 · <code>/ship-test</code>, 6 · <code>/ship-maintain</code></td><td><span class="tag t-b">Sonnet</span> / <span class="tag t-a">Opus</span></td><td>Viết case: vừa đủ. Chẩn đoán production: mạnh hơn</td></tr>
+  </table>
+  <p class="muted">Đặt được trong <code>CLAUDE.md</code> (cả đội) hoặc <code>CLAUDE.local.md</code> (riêng mình) bằng năm khoá <code>model-easy</code>, <code>model-medium</code>, <code>model-hard</code> (session build, theo độ khó), <code>model-verify</code>, <code>model-review</code>; không đặt thì mỗi session dùng model đang chọn. Intent, spec và test chạy trong session của bạn: chọn bằng <code>/model</code>, <code>/effort</code>. Work log ghi token theo từng cặp model + effort, nên sau pilot đội có số liệu để chỉnh bảng này.</p>
+</section>
+<!-- D -->
+<section class="slide">
+  <div class="kicker">Ví dụ chạy thử</div>
+  <h2>Một yêu cầu đi hết vòng đời</h2>
+  <div class="quote">“Khách muốn khách hàng tự xem trạng thái hồ sơ.”</div>
+  <table>
+    <tr><th>Ai</th><th>Nói hoặc gõ</th><th>Kết quả</th></tr>
+    <tr><td>BA</td><td>nói yêu cầu → <code>/ship-intent</code></td><td><code>intent.md</code>; PO duyệt</td></tr>
+    <tr><td>BA</td><td><code>/ship-spec ID</code></td><td><code>spec.md</code>, concern có chủ; PO duyệt</td></tr>
+    <tr><td>QC + Dev</td><td><code>/ship-test ID --plan</code> song song với “làm ticket ID”</td><td><code>tests.md</code>; <code>plan.md</code> + code, verifier PASS</td></tr>
+    <tr><td>Dev</td><td>“review trước khi commit”</td><td>review, commit; push qua hook kiểm review</td></tr>
+    <tr><td>Lead</td><td>review MR/PR, merge</td><td>nhánh merged; <code>/ship-test</code> ghi <code>merged</code></td></tr>
+    <tr><td>QC</td><td><code>/ship-test ID --run</code></td><td>pass; fail thì <code>--bug</code> quay lại Dev</td></tr>
+    <tr><td>PO</td><td>deploy và đặt <code>done</code></td><td>sau release, tín hiệu → <code>/ship-maintain</code></td></tr>
+  </table>
+</section>
+<!-- H -->
+<section class="slide">
+  <div class="kicker">Phần 4 · GDV AI-KIT Workflow v1</div>
+  <h2>Sơ đồ graph: các intent liên hệ với nhau thế nào</h2>
+  <svg viewBox="0 0 1200 262" role="img" aria-label="Sơ đồ graph minh hoạ: một intent cha có ba intent con, các cạnh phụ thuộc, và một intent mới tự thêm vào cây"><defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+    <rect x="30" y="100" width="230" height="58" rx="9" class="d-ms"/><text x="145" y="124" text-anchor="middle" font-size="15" font-weight="700">yêu cầu lớn (cha)</text><text x="145" y="145" text-anchor="middle" font-size="13">building</text>
+    <path d="M260 129 C320 129 320 38 390 38" class="ar" marker-end="url(#ah3)"/><path d="M260 129 L388 129" class="ar" marker-end="url(#ah3)"/><path d="M260 129 C320 129 320 220 390 220" class="ar" marker-end="url(#ah3)"/>
+    <text x="318" y="86" font-size="12" class="mu" text-anchor="middle">parent</text>
+    <rect x="392" y="10" width="220" height="58" rx="9" class="d-pp"/><text x="502" y="34" text-anchor="middle" font-size="15" font-weight="700">…-api</text><text x="502" y="55" text-anchor="middle" font-size="13">merged</text>
+    <rect x="392" y="100" width="220" height="58" rx="9" class="d-hk"/><text x="502" y="124" text-anchor="middle" font-size="15" font-weight="700">…-web</text><text x="502" y="145" text-anchor="middle" font-size="13">review</text>
+    <rect x="392" y="192" width="220" height="58" rx="9" class="d-hd"/><text x="502" y="216" text-anchor="middle" font-size="15" font-weight="700">…-mobile</text><text x="502" y="237" text-anchor="middle" font-size="13">draft</text>
+    <line x1="502" y1="99" x2="502" y2="70" class="dash" marker-end="url(#ah3)"/><text x="512" y="89" font-size="12" class="mu">depends-on</text>
+    <line x1="502" y1="191" x2="502" y2="160" class="dash" marker-end="url(#ah3)"/><text x="512" y="180" font-size="12" class="mu">depends-on</text>
+    <rect x="800" y="100" width="230" height="58" rx="9" class="d-ai"/><text x="915" y="124" text-anchor="middle" font-size="15" font-weight="700">intent mới</text><text x="915" y="145" text-anchor="middle" font-size="13">draft · vừa thêm vào cây</text>
+    <line x1="799" y1="129" x2="614" y2="129" class="dash" marker-end="url(#ah3)"/><text x="706" y="121" font-size="12" class="mu" text-anchor="middle">depends-on</text>
+  </svg>
+  <div class="legend"><span><i class="d-pp"></i>merged</span><span><i class="d-ms"></i>building</span><span><i class="d-hk"></i>review</span><span><i class="d-hd"></i>draft</span><span><i class="d-ai"></i>intent mới</span></div>
+  <div class="grid g2">
+    <div class="card a"><h3>Tự thêm vào cây</h3><p>Khi <code>/ship-intent</code> ghi một intent mới, nó xuất hiện ngay thành một node. Quan hệ lấy từ <code>parent</code> và <code>depends-on</code> trong <code>intent.md</code>; không ai vẽ tay.</p></div>
+    <div class="card b"><h3>JSON cho máy, HTML cho người</h3><p><code>graph.json</code> gồm <code>nodes</code> (id, title, status, owner, repos) và <code>edges</code> (from, to, type). Một trang HTML đọc nó, tô màu theo status, bấm node để xem chi tiết.</p></div>
+  </div>
+  <p class="muted">Skill tự cập nhật <code>graph.html</code> khi intent thay đổi; mở bằng trình duyệt. Chỉ đọc, không sửa intent từ trang.</p>
+</section>
+
+<!-- 18 -->
+<section class="slide cover">
+  <div class="kicker">Bắt đầu hôm nay</div>
+  <h1>Ba việc cho tuần này</h1>
+  <div class="grid g3">
+    <div class="card a"><h3>1 · Cài plugin</h3><p>Lấy <code>gdv-ai-kit</code> từ thư viện plugin của tổ chức, chạy <code>/ship-init</code> một lần cho repo.</p></div>
+    <div class="card b"><h3>2 · Thử một ticket</h3><p>Nói “làm ticket PROJ-123”. Bắt đầu với 2–3 ticket, mỗi ticket một worktree.</p></div>
+    <div class="card o"><h3>3 · Chọn combo</h3><p>Sonnet + medium cho việc thường, nâng lên khi cần. Ghi lại để so sánh.</p></div>
+  </div>
+  <p class="lead">Hỏi đáp</p>
+</section>
+
+</main>
+
+<nav class="bar" aria-label="Điều hướng slide">
+  <button id="prev" aria-label="Slide trước">←</button>
+  <div class="prog"><i id="progi"></i></div>
+  <span class="n" id="num">1 / 1</span>
+  <button id="next" aria-label="Slide sau">→</button>
+  <button id="theme" aria-label="Đổi giao diện sáng tối">◐</button>
+</nav>
+
+<script>
+(function(){
+  var slides=[].slice.call(document.querySelectorAll('.slide')), i=0;
+  var num=document.getElementById('num'), pr=document.getElementById('progi');
+  function go(n){
+    i=Math.max(0,Math.min(slides.length-1,n));
+    slides.forEach(function(s,k){s.classList.toggle('active',k===i)});
+    slides[i].scrollTop=0;
+    num.textContent=(i+1)+' / '+slides.length;
+    pr.style.width=((i+1)/slides.length*100)+'%';
+    try{history.replaceState(null,'','#'+(i+1))}catch(e){}
+  }
+  document.getElementById('prev').onclick=function(){go(i-1)};
+  document.getElementById('next').onclick=function(){go(i+1)};
+  document.getElementById('theme').onclick=function(){
+    var r=document.documentElement, dark=getComputedStyle(r).getPropertyValue('--bg').trim()==='#1a1917';
+    r.setAttribute('data-theme',dark?'light':'dark');
+  };
+  document.addEventListener('keydown',function(e){
+    if(e.metaKey||e.ctrlKey||e.altKey)return;
+    var k=e.key;
+    if(k==='ArrowRight'||k==='PageDown'||k===' '||k==='Enter'){e.preventDefault();go(i+1)}
+    else if(k==='ArrowLeft'||k==='PageUp'||k==='Backspace'){e.preventDefault();go(i-1)}
+    else if(k==='Home')go(0); else if(k==='End')go(slides.length-1);
+    else if(k==='f'||k==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()}
+    else if(k==='d'||k==='D')document.getElementById('theme').click();
+  });
+  var x0=null;
+  document.addEventListener('touchstart',function(e){x0=e.touches[0].clientX},{passive:true});
+  document.addEventListener('touchend',function(e){
+    if(x0===null)return; var d=e.changedTouches[0].clientX-x0;
+    if(Math.abs(d)>50)go(i+(d<0?1:-1)); x0=null;
+  },{passive:true});
+  var h=parseInt(location.hash.slice(1),10); go(h?h-1:0);
+})();
+</script>
+</body>
+</html>

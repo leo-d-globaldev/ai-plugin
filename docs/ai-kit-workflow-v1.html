@@ -1,0 +1,1311 @@
+<!doctype html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GDV AI-KIT Workflow</title>
+<meta name="claude:search" content="Guide to the GDV AI-KIT, GlobalDev's workflow for building software with Claude. Shows the six stages with the skill and the human decision at each one, step lists per project type, the QC table, the approval and push gates, and a reference for the hub, knowledge base, work log, metrics and settings. English and Vietnamese, with a language switch.">
+<!--
+  One page, two languages. <article data-l="en"> and <article data-l="vi"> hold the same sections in the same order.
+  - Change both articles together. A section "x" in English has id "vi-x" in Vietnamese; the switch relies on it.
+  - The version stands in two places: the header and the footer.
+  - Old section links (#cong, #hook-review...) are mapped in OLD at the bottom.
+-->
+<script>
+(function(){
+  var r=document.documentElement,l=null,t=null;
+  try{l=localStorage.getItem('aikit-lang');t=localStorage.getItem('aikit-theme');}catch(e){}
+  if(/^#vi-/.test(location.hash))l='vi';
+  if(l==='vi'){r.dataset.lang=r.lang='vi';}
+  if(t==='dark'||t==='light')r.dataset.theme=t;
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#ffffff,#06222e);--ink:light-dark(#06222e,#e4f1f5);--soft:light-dark(#48606b,#a3bec9);
+  --ice:light-dark(#dff1f7,#0b3040);--panel:light-dark(#f1f8fb,#0a2b3a);--line:light-dark(#c9dde5,#1f4a5c);
+  --you:light-dark(#c2185b,#ff7fae);--you-bg:light-dark(#fde7ef,#48172f);--link:light-dark(#0a5f85,#7fd0ee);
+  --box:light-dark(#ffffff,#103a4c);
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+html[data-lang=en] [data-l=vi],html[data-lang=vi] [data-l=en]{display:none!important}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+a{color:var(--link);text-underline-offset:3px}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{font-size:.875em;background:var(--panel);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+pre{margin:0 0 16px;padding:14px 16px;background:var(--panel);border-radius:8px;overflow-x:auto;font-size:13.5px;line-height:1.6}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px;border-radius:4px}
+
+/* header */
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:10px;min-height:60px;max-width:1240px;margin:auto;padding:0 max(16px,3vw)}
+.bar strong{margin-right:auto;white-space:nowrap}
+.bar strong span{font-weight:400;color:var(--soft);font-size:14px;margin-left:4px}
+.bar button{font:inherit;font-size:14px;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;padding:0 14px;border-radius:8px}
+.bar button:hover{background:var(--panel)}
+.langs{display:flex}
+.langs button:first-child{border-radius:8px 0 0 8px;border-right:0}
+.langs button:last-child{border-radius:0 8px 8px 0}
+.langs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.short{display:none}
+#menu{display:none}
+
+/* opening */
+.hero{background:var(--ice);padding:clamp(32px,5vw,64px) 0 clamp(28px,4vw,52px)}
+.hero>div,.page{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+h1{font-size:clamp(32px,4.4vw,50px);line-height:1.12;font-weight:700;letter-spacing:-.02em;margin:0 0 16px;max-width:20ch;text-wrap:balance}
+.hero p{max-width:66ch;margin:0 0 12px;font-size:17px}
+.track{list-style:none;display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:auto auto;gap:0 8px;margin:32px 0 18px;padding:0;max-width:none}
+.track li{display:grid;grid-row:span 2;grid-template-rows:subgrid;margin:0}
+.track a{display:block;background:var(--box);color:inherit;text-decoration:none;border-radius:8px;padding:14px 14px 16px}
+.track a:hover{box-shadow:0 0 0 2px var(--ink)}
+.track b{display:block;font-size:19px;line-height:1.3}
+.track code{background:none;padding:0;font-size:13px;color:var(--link);white-space:nowrap}
+.track span{display:block;font-size:14px;line-height:1.45;color:var(--soft);margin-top:8px}
+.track em{font-style:normal;font-weight:600;font-size:14px;line-height:1.35;color:var(--you);border-left:3px solid var(--you);padding:2px 0 2px 10px;margin:10px 0 0 14px}
+.hero .cap{font-size:14.5px;color:var(--soft);margin:0;max-width:80ch}
+.cap b,.you{color:var(--you);font-weight:600}
+
+/* page */
+.page{display:grid;grid-template-columns:230px minmax(0,780px);gap:clamp(32px,6vw,88px);padding-top:40px}
+.toc{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 92px);overflow:auto;font-size:14.5px;padding-bottom:24px}
+.toc b{display:block;margin:0 0 4px;font-size:14px}
+.toc a{display:block;padding:5px 0 5px 12px;color:var(--soft);text-decoration:none;border-left:2px solid var(--line)}
+.toc a:hover{color:var(--ink)}
+.toc a[aria-current]{color:var(--ink);font-weight:600;border-color:var(--ink)}
+.toc a+b{margin-top:22px}
+section{padding-bottom:52px}
+.part{font-size:15px;color:var(--soft);border-top:2px solid var(--ink);padding-top:14px;margin:0 0 36px}
+h2{font-size:clamp(24px,2.6vw,30px);line-height:1.25;font-weight:700;letter-spacing:-.012em;margin:0 0 12px;text-wrap:balance}
+h3{font-size:18px;line-height:1.4;font-weight:600;margin:30px 0 8px}
+h2 code{font-size:.9em}
+p{margin:0 0 14px;max-width:70ch}
+ul,ol{margin:0 0 16px;padding-left:22px;max-width:70ch}
+li{margin-bottom:7px}
+td:first-child code{white-space:nowrap}
+.quiet{color:var(--soft);font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.55;margin:4px 0 18px}
+th,td{text-align:left;vertical-align:top;padding:10px 16px 10px 0;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--soft);font-size:14px}
+.steps{list-style:none;padding:0;max-width:none;counter-reset:s}
+.steps li{display:grid;grid-template-columns:24px 76px minmax(0,1fr);gap:0 12px;padding:11px 0;margin:0;border-bottom:1px solid var(--line);counter-increment:s}
+.steps li::before{content:counter(s);color:var(--soft);font-variant-numeric:tabular-nums}
+.steps b:first-child{font-weight:600}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+.tabs button{font:inherit;font-size:14.5px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
+.tabs button:hover{background:var(--panel)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+details{border-bottom:1px solid var(--line)}
+details.first{border-top:1px solid var(--line)}
+summary{cursor:pointer;padding:14px 0;font-weight:600;list-style:none;display:flex;gap:12px;align-items:baseline}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";margin-left:auto;font-size:20px;line-height:1;color:var(--soft);font-weight:400}
+details[open]>summary::after{content:"\2212"}
+summary:hover{color:var(--link)}
+summary small{font-size:15px;font-weight:400;color:var(--soft)}
+details>div{padding:0 0 14px}
+.stage summary{display:grid;grid-template-columns:104px 158px minmax(0,1fr) 16px}
+.stage summary code{background:none;padding:0;color:var(--link);font-weight:500}
+.chain{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0;max-width:none;margin:8px 0 16px}
+.chain li{background:var(--panel);border-radius:8px;padding:12px 14px;margin:0;font-size:14.5px;line-height:1.45}
+.chain b{display:block}
+.chain .p{background:var(--you-bg)}
+.chain .p b{color:var(--you)}
+iframe{width:100%;height:600px;border:1px solid var(--line);border-radius:8px;background:var(--bg);display:block;margin:6px 0 10px}
+footer{border-top:1px solid var(--line);font-size:14px;color:var(--soft);padding:22px max(16px,3vw) 44px;text-align:center}
+
+@media(max-width:1020px){
+  .page{display:block}
+  #menu{display:block}
+  .toc{display:none;position:fixed;inset:61px 0 0;max-height:none;background:var(--bg);z-index:4;padding:24px max(16px,3vw) 60px;font-size:16px}
+  .toc a{padding-block:10px}
+  .toc-open .toc{display:block}
+  .toc-open{overflow:hidden}
+}
+@media(max-width:860px){
+  .track{grid-template-columns:1fr;grid-template-rows:none;gap:6px}
+  .track li{grid-row:auto;grid-template-rows:none;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:center;background:var(--box);border-radius:8px}
+  .track a{background:none}
+  .track span{margin-top:2px}
+  .track em{margin:0 12px 0 0}
+}
+@media(max-width:600px){
+  .long{display:none}.short{display:inline}
+  .bar{gap:6px}.bar button{padding:0 11px}
+  .bar strong span{display:none}
+  .stage summary{grid-template-columns:minmax(0,1fr) auto 16px}
+  .stage summary small{grid-column:1/-1;grid-row:2}
+  .chain{grid-template-columns:1fr 1fr}
+  .steps li{grid-template-columns:20px minmax(0,1fr)}
+  .steps li>span{grid-column:2}
+  thead{display:none}
+  tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}
+  td{display:block;border:0;padding:2px 0}
+  td[data-h]:not(:first-child)::before{content:attr(data-h) ": ";color:var(--soft);font-size:14px}
+  td:first-child{font-weight:500}
+}
+@media print{.top,.toc,.tabs,iframe{display:none}.page{display:block}}
+</style>
+</head>
+<body>
+<header class="top"><div class="bar">
+  <strong>GDV AI-KIT <span>v1.13.1</span></strong>
+  <button id="menu" aria-expanded="false"><span data-l="en">Contents</span><span data-l="vi">Mục lục</span></button>
+  <div class="langs" role="group" aria-label="Language / Ngôn ngữ">
+    <button data-set="en" aria-pressed="true" aria-label="English"><span class="long">English</span><span class="short">EN</span></button><button data-set="vi" aria-pressed="false" lang="vi" aria-label="Tiếng Việt"><span class="long">Tiếng Việt</span><span class="short">VI</span></button>
+  </div>
+  <button id="theme" aria-label="Light or dark / Sáng hoặc tối">◐</button>
+</div></header>
+
+<article data-l="en" lang="en">
+<div class="hero"><div>
+  <h1>Building software with the AI-KIT</h1>
+  <p>Tell Claude what you need in plain words. The kit picks the right skill, does the work, and stops whenever a person has to decide. Each change keeps its documents together in one folder, from the first idea to the release.</p>
+  <ol class="track">
+    <li><a href="#stage-plan"><b>Plan</b><code>/ship-intent</code><span>What we want and why</span></a><em>PO or BA approves</em></li>
+    <li><a href="#stage-design"><b>Design</b><code>/ship-spec</code><span>Requirements and design</span></a><em>PO or BA approves</em></li>
+    <li><a href="#stage-build"><b>Build</b><code>/ship-build</code><span>A plan, then the code</span></a><em>Developer approves the plan</em></li>
+    <li><a href="#stage-test"><b>Test</b><code>/ship-test</code><span>Test cases and runs</span></a><em>QC decides pass or fail</em></li>
+    <li><a href="#stage-deploy"><b>Deploy</b><code>/ship-review</code><span>Review before the commit</span></a><em>A person merges and deploys</em></li>
+    <li><a href="#stage-maintain"><b>Maintain</b><code>/ship-maintain</code><span>From alert to new intent</span></a><em>A person triages</em></li>
+  </ol>
+  <p class="cap"><b>Pink marks a human decision.</b> What Maintain finds becomes a new intent, and the cycle starts again. Use only the stages your project needs. The kit follows <a href="https://academy.claude.com/courses/ai-native-sdlc-playbook/introduction">Anthropic's AI-native SDLC playbook</a>.</p>
+</div></div>
+
+<div class="page">
+<nav class="toc" aria-label="Contents">
+  <b>Guide</b>
+  <a href="#start">Get started</a><a href="#ship-anything">Not sure what to run?</a><a href="#roles">Your role</a><a href="#flows">Steps by project type</a><a href="#stages">The six stages</a><a href="#qc">What QC runs, and when</a><a href="#gates">What needs a person</a><a href="#push">The push check</a>
+  <b>Reference</b>
+  <a href="#folder">Intent folder and status</a><a href="#hub">The hub</a><a href="#kb">Knowledge base</a><a href="#map">Intent map</a><a href="#worklog">Work log</a><a href="#metrics">Metrics</a><a href="#settings">Settings</a><a href="#data">Customer data</a><a href="#helpers">Helper skills</a><a href="#playbook">Playbook mapping</a><a href="#migrate">Moving from 0.x</a>
+</nav>
+<main>
+
+<section id="start">
+  <h2>Get started</h2>
+  <ol>
+    <li><strong>Set up the repo once.</strong> Type <code>/ship-init</code>. It asks a few questions, shows what it will change, and writes only after you say yes. Teammates who join later run it once too, to save their own role.</li>
+    <li><strong>Say what you want.</strong> "Implement ticket PROJ-123", "review my changes", "what should QC do now?" The matching skill loads by itself, in English or Vietnamese.</li>
+    <li><strong>If something seems off, run <code>/ship-doctor</code>.</strong> It checks the setup without changing anything and gives one fix per problem.</li>
+  </ol>
+  <details class="first"><summary>What does /ship-init change?</summary><div>
+    <ul>
+      <li><code>CLAUDE.md</code> gets an <code>## AI-KIT</code> section with the team's <a href="#settings">settings</a>. This file is committed.</li>
+      <li><code>CLAUDE.local.md</code> gets your role and any personal settings. This file is not committed.</li>
+      <li><code>REVIEW.md</code> is added if missing, and <code>.ai-local/</code> (state of your machine) goes into <code>.gitignore</code>.</li>
+      <li>The project gets a <a href="#hub">hub</a>, the one place for its documents.</li>
+      <li>You can also add a git pre-push hook, a CI job for evals, and an earlier auto-compact threshold.</li>
+    </ul>
+    <p>It never commits for you. Run it again only to change settings or to upgrade from 0.x. If the project is <a href="#data">class C</a>, it records that and stops.</p>
+  </div></details>
+</section>
+
+<section id="ship-anything">
+  <h2>Not sure what to run? Type <code>/ship-anything</code></h2>
+  <p>Add what you want to do, or nothing at all. It reads your words, your role and the state of open work, tells you in one line which skill fits and why, then runs it. In <code>manual</code> mode it asks you first.</p>
+  <table><thead><tr><th>You type <code>/ship-anything</code> and…</th><th>It finds</th><th>It runs</th></tr></thead><tbody>
+    <tr><td>"let customers check their claim status"</td><td>A new idea</td><td><code>/ship-intent</code></td></tr>
+    <tr><td><code>PROJ-123</code>, as a developer</td><td>A ticket with no code yet</td><td><code>/ship-build PROJ-123</code></td></tr>
+    <tr><td>"continue"</td><td>An approved intent with no plan</td><td><code>/ship-build</code> on that intent</td></tr>
+    <tr><td>"review"</td><td>Work that has not been reviewed</td><td><code>/ship-review</code></td></tr>
+    <tr><td>nothing, as QC</td><td>Merged work with no tests</td><td><code>/ship-test</code></td></tr>
+    <tr><td>"report", as a PM</td><td>A request for numbers</td><td>The <a href="#metrics">metrics</a> and <a href="#worklog">work log</a> reports, plus the open intents</td></tr>
+    <tr><td>"the kit is not working"</td><td>A setup problem</td><td><code>/ship-doctor</code></td></tr>
+  </tbody></table>
+  <p>If several skills fit, it lists two or three and puts its pick first. It never skips an approval, even if you ask for "the next step". It cannot start <code>/ship-init</code> or <code>/ship-maintain</code>; it tells you to type those yourself.</p>
+</section>
+
+<section id="roles">
+  <h2>Your role</h2>
+  <table><thead><tr><th>Role</th><th>You say</th><th>What you do and decide</th></tr></thead><tbody>
+    <tr><td><strong>BA, PO</strong></td><td>"I have a new requirement"</td><td>Turn ideas into intents and specs, resolve concerns, approve both. This also works on claude.ai through a Git connector.</td></tr>
+    <tr><td><strong>Dev</strong></td><td>"Implement ticket PROJ-123"</td><td>Approve your own plan, then build, review, commit and push.</td></tr>
+    <tr><td><strong>Lead</strong></td><td>"Review this", or a design task</td><td>Review and merge MRs, decide on Important findings, approve the module map, look after <code>REVIEW.md</code>. Use <code>/ship-build</code> for your own tasks and spikes.</td></tr>
+    <tr><td><strong>QC</strong></td><td>"What should QC do now?"</td><td>Write cases, run them, report bugs, decide pass or fail. You don't change product code.</td></tr>
+    <tr><td><strong>PM</strong></td><td>"Report"</td><td>Follow progress and numbers per change and per team, never per person.</td></tr>
+    <tr><td><strong>On-call</strong></td><td><code>/ship-maintain SIGNAL</code></td><td>Triage a production signal: fix now, schedule or drop.</td></tr>
+  </tbody></table>
+  <p class="quiet">You can hold several roles, and different ones in each project. A role changes what the kit shows you first. It never gives you extra permission.</p>
+</section>
+
+<section id="flows">
+  <h2>Steps by project type</h2>
+  <div class="tabs" role="tablist" aria-label="Project type">
+    <button role="tab" id="t-project" aria-controls="f-project" aria-selected="true">New project</button>
+    <button role="tab" id="t-jira" aria-controls="f-jira" aria-selected="false">Running project with tickets</button>
+    <button role="tab" id="t-aug" aria-controls="f-aug" aria-selected="false">Staff-aug or ODC</button>
+    <button role="tab" id="t-bug" aria-controls="f-bug" aria-selected="false">Bug</button>
+    <button role="tab" id="t-split" aria-controls="f-split" aria-selected="false">Several teams or systems</button>
+  </div>
+  <div role="tabpanel" id="f-project" aria-labelledby="t-project">
+    <ol class="steps">
+      <li><b>BA, PO</b><span>Describe the need. <code>/ship-intent</code> writes the intent and <span class="you">the PO approves it</span>.</span></li>
+      <li><b>BA</b><span>Run <code>/ship-spec ID</code>. Settle each concern with the person who owns it, then <span class="you">the PO approves the spec</span>.</span></li>
+      <li><b>QC</b><span>Write the test cases with <code>/ship-test ID --plan</code> while the developer builds.</span></li>
+      <li><b>Dev</b><span>Run <code>/ship-build ID</code>, <span class="you">approve the plan</span>, and let it code, test and verify. It ends with a review and a commit. Then push.</span></li>
+      <li><b>Lead</b><span><span class="you">Review and merge the MR.</span></span></li>
+      <li><b>QC</b><span>Run <code>/ship-test</code> to record the merge, then <code>--run</code>. If a case fails, <code>--bug</code> sends it back to the developer. New tests stay on a <code>qc/</code> branch until you <a href="#automation">push and merge it</a>.</span></li>
+      <li><b>A person</b><span><span class="you">Deploys to production, sets <code>done</code> and closes the ticket.</span></span></li>
+      <li><b>On-call</b><span>Later signals go through <code>/ship-maintain</code> and come back as new intents.</span></li>
+    </ol>
+  </div>
+  <div role="tabpanel" id="f-jira" aria-labelledby="t-jira">
+    <p>The team already has tickets, and the repo may have no documents. Don't write documents for finished work.</p>
+    <ol class="steps">
+      <li><b>Once</b><span>Run <code>/ship-init</code> and choose the tracker (Jira or Windshift).</span></li>
+      <li><b>Dev</b><span>Say "implement ticket PROJ-123". The kit reads the ticket and writes a short intent. A ticket accepted for work counts as approved, and you don't need a spec. If acceptance criteria are missing, it asks you.</span></li>
+      <li><b>Dev</b><span><span class="you">Approve the plan.</span> The kit codes, verifies, reviews and commits. Then push.</span></li>
+      <li><b>QC</b><span>Type <code>/ship-test</code>. It finds the "Ready for QC" tickets on the tracker and shows which have no test cases. This needs <code>tracker-project</code> and <code>qc-signal: ticket-status:Ready for QC</code>.</span></li>
+      <li><b>QC</b><span>For each ticket, run <code>--plan</code>, then <code>--run</code>. A ticket without an intent gets a short one. For automated tests, <a href="#automation">set up a QC repo</a> once.</span></li>
+    </ol>
+  </div>
+  <div role="tabpanel" id="f-aug" aria-labelledby="t-aug">
+    <p>The customer owns the process and the tracker. You mainly use Build, Test and Deploy.</p>
+    <ol class="steps">
+      <li><b>Once</b><span>Run <code>/ship-init</code> and set the <a href="#data">data class</a> from the contract. Class C means no AI: stop there.</span></li>
+      <li><b>Dev</b><span>Say "implement ticket ABC-42", <span class="you">approve the plan</span>, then review, commit and push through the customer's own PR process.</span></li>
+      <li><b>Everyone</b><span>The kit only reads the tracker. With <code>tracker-comments: off</code>, it comments only when you ask.</span></li>
+    </ol>
+  </div>
+  <div role="tabpanel" id="f-bug" aria-labelledby="t-bug">
+    <ol class="steps">
+      <li><b>QC</b><span>Run <code>/ship-test ID --bug</code>. It writes a bug intent, <span class="you">which QC approves</span>, and a failing test on its own branch. For a production error, use <code>/ship-maintain URL</code>.</span></li>
+      <li><b>Dev</b><span>Run <code>/ship-build BUG-ID</code> on that branch. The failing test comes first, and the test files stay locked until the fix is verified: <span class="you">changing them needs a person's yes</span>.</span></li>
+      <li><b>Dev</b><span>Review, commit and push. <span class="you">The lead merges.</span></span></li>
+      <li><b>QC</b><span>Add a regression case.</span></li>
+    </ol>
+  </div>
+  <div role="tabpanel" id="f-split" aria-labelledby="t-split">
+    <p>One request needs a backend, a web app and perhaps the customer's own system, each built by different people. An intent has only one owner, so split it into a parent and children.</p>
+    <ol class="steps">
+      <li><b>BA</b><span>Write the parent intent, for example <code>PROJ-100</code>. <span class="you">The PO approves it.</span></span></li>
+      <li><b>BA, Lead</b><span>In the parent spec, agree on end-to-end acceptance and on the contracts between systems (API, events, schema) before anyone builds.</span></li>
+      <li><b>BA</b><span><code>/ship-spec</code> creates the children <code>PROJ-100-a</code>, <code>PROJ-100-b</code>, each with a parent, an owner, its repos and what it depends on. <span class="you">The PO approves.</span></span></li>
+      <li><b>Each dev</b><span>Build your own child, never the parent. If a dependency is not merged yet, build against the contract with a stub, or wait.</span></li>
+      <li><b>QC</b><span>Test each child. When all are merged, <code>/ship-test</code> marks the parent merged and you run it end to end.</span></li>
+      <li><b>A person</b><span><span class="you">Sets the parent to <code>done</code>.</span></span></li>
+    </ol>
+  </div>
+  <h3 id="parallel">Working on several tickets at once</h3>
+  <p>Open one session per ticket, each in its own worktree: <code>claude --worktree PROJ-123</code>. Start with two. Go to three only when every change still gets reviewed the same day.</p>
+  <p>Tickets that edit the same files should go one after the other. Worktrees also don't separate databases, ports or <code>.env</code> files.</p>
+</section>
+
+<section id="stages">
+  <h2>The six stages</h2>
+  <p>The order below is the playbook's. In daily work the review comes at the end of a build, before QC runs the tests.</p>
+  <details class="stage first" id="stage-plan"><summary>Plan <code>/ship-intent</code><small>Capture an idea before anyone designs or codes</small></summary><div>
+    <ol>
+      <li>Start from an idea, a document or a ticket.</li>
+      <li>The kit asks about the result you want, why, the constraints, how you will know it worked, and what is out of scope. It doesn't design a solution yet.</li>
+      <li>It writes <code>intent.md</code>, about half a page, in the words of the person who asked.</li>
+      <li><span class="you">The PO or BA approves.</span> A ticket already accepted for work skips this step.</li>
+    </ol>
+  </div></details>
+  <details class="stage" id="stage-design"><summary>Design <code>/ship-spec</code><small>Turn an approved intent into something testable</small></summary><div>
+    <ol>
+      <li>The kit reads the related code, the knowledge base and the policies that apply.</li>
+      <li>It writes <code>spec.md</code>: requirements, acceptance as Given/When/Then with real values, a design per repo, concerns and open questions.</li>
+      <li>Each concern names the person or policy that must settle it. Work can't start while one is open.</li>
+      <li>Large work is <a href="#flows" data-flow="f-split">split into child intents</a>, one owner each.</li>
+      <li><span class="you">The PO or BA approves.</span></li>
+    </ol>
+  </div></details>
+  <details class="stage" id="stage-build"><summary>Build <code>/ship-build</code><small>Plan, code, verify, review and commit</small></summary><div>
+    <ol class="chain">
+      <li class="p"><b>1. Plan</b>You approve it before any code</li>
+      <li><b>2. Code</b>Run checks, read failures, fix, repeat</li>
+      <li><b>3. Verify</b>A fresh session tests the result</li>
+      <li><b>4. Review</b>Another fresh session reads the diff</li>
+      <li class="p"><b>5. Commit</b>On your yes; you push</li>
+      <li class="p"><b>6. Merge</b>The lead reviews the MR</li>
+    </ol>
+    <ul>
+      <li>The kit rates the change easy, medium or hard. Only an easy one can go without a written plan.</li>
+      <li>If the verifier fails, it goes back to step 2. An Important review finding does the same, and counts as rework in the metrics.</li>
+      <li>It won't start if the intent or spec isn't approved, a concern is open, or the intent belongs to someone else.</li>
+      <li>It never pushes code, merges, or weakens a test to make it pass.</li>
+    </ul>
+  </div></details>
+  <details class="stage" id="stage-test"><summary>Test <code>/ship-test</code><small>Write cases, run them, report bugs</small></summary><div>
+    <table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
+      <tr><td><code>/ship-test</code></td><td>Lists what QC should do, most urgent first. After your yes, marks merged work as <code>merged</code>. No other skill sets that status.</td></tr>
+      <tr><td><code>--plan</code></td><td>Writes <code>tests.md</code>: at least one case per criterion, plus edge cases. Each case is marked automatic, or manual with a reason. No test code yet. An EPIC gets one to five end-to-end journeys across its stories.</td></tr>
+      <tr><td><code>--run</code></td><td>Writes the missing automated tests in the QC repo, runs everything, goes through manual cases in the browser, and saves a screenshot of each failure. Never uses real data or production.</td></tr>
+      <tr><td><code>--bug</code></td><td>Creates a bug intent and a failing test on a branch the developer continues from.</td></tr>
+      <tr><td><code>--setup</code></td><td>Starts automation: a QC repo, a framework (Playwright for web), one passing smoke test. Asks once before installing.</td></tr>
+      <tr><td><code>--find</code></td><td>Searches tickets on the tracker and intents on the hub by words, <code>epic:KEY</code> or <code>status:NAME</code>. Read-only.</td></tr>
+    </tbody></table>
+    <p>Automation is on when the project has a separate QC repo. Without one, cases run by hand; new end-to-end tests are never written into the product repo or the hub. To turn it off, use <code>--no-automate</code> for one run, <code>qc-automate: off</code> for the project, or mark a case <code>manual: reason</code>. See <a href="#automation">Automated tests in the QC repo</a>.</p>
+  </div></details>
+  <details class="stage" id="stage-deploy"><summary>Deploy <code>/ship-review</code><small>Review the work before it is committed</small></summary><div>
+    <ol>
+      <li>A fresh session, which hasn't seen the author's reasoning, reads the branch and uncommitted work against <code>REVIEW.md</code>, the spec and the plan.</li>
+      <li>It reports findings as Important or Nit, each with a file and line.</li>
+      <li><span class="you">You fix the Important ones or accept them openly.</span> If you accept, the lead decides at push time.</li>
+      <li>On your yes, it commits and records the review for that exact commit, so the <a href="#push">push check</a> can find it.</li>
+    </ol>
+    <p>It never approves, merges or fixes code. <span class="you">Merging and deploying are always done by a person.</span></p>
+  </div></details>
+  <details class="stage" id="stage-maintain"><summary>Maintain <code>/ship-maintain</code><small>Turn a production signal into a draft intent</small></summary><div>
+    <ol>
+      <li>Give it a Sentry URL, customer feedback, or output from <code>control-band.py</code>, which compares a metric with its normal range: 1σ is only logged, 2σ is investigated, 3σ needs action.</li>
+      <li>It reads the code and recent commits, and separates what is known from what is a guess.</li>
+      <li>If an open intent covers the same cause, it adds a line there. Otherwise it writes a draft.</li>
+      <li><span class="you">A person decides: fix now, schedule or drop.</span></li>
+    </ol>
+    <p>It runs only when you type it, or as a scheduled <code>claude -p</code> job that leaves a draft for triage. It never deploys or rolls back. On class B projects it reads only error types, stack traces, counts, releases and timestamps, never event payloads or user data.</p>
+  </div></details>
+</section>
+
+<section id="qc">
+  <h2>What QC runs, and when</h2>
+  <p>Type <code>/ship-test</code> and it works this out for you. This is the logic behind it.</p>
+  <table><thead><tr><th>Situation</th><th>Run</th></tr></thead><tbody>
+    <tr><td>Acceptance is agreed but there is no <code>tests.md</code></td><td><code>/ship-test ID --plan</code></td></tr>
+    <tr><td>A "Ready for QC" ticket has no <code>tests.md</code></td><td><code>/ship-test KEY --plan</code></td></tr>
+    <tr><td>The branch is merged but the status is not <code>merged</code></td><td><code>/ship-test</code>, then say yes</td></tr>
+    <tr><td>Ready for QC, and the latest code has not been tested</td><td><code>/ship-test ID --run</code></td></tr>
+    <tr><td>A case failed and no bug is reported</td><td><code>/ship-test ID --bug</code></td></tr>
+    <tr><td>A bug fix is merged but has no regression case</td><td><code>/ship-test BUG-ID --plan</code></td></tr>
+    <tr><td>Every child of a parent intent is merged</td><td><code>/ship-test</code>, then <code>/ship-test PARENT --run</code></td></tr>
+    <tr><td>The project has no automated tests</td><td><code>/ship-test --setup</code></td></tr>
+  </tbody></table>
+  <p class="quiet">"Ready for QC" depends on <code>qc-signal</code>: either the branch is merged, or the ticket has a status you choose.</p>
+
+  <h3 id="automation">Automated tests in the QC repo</h3>
+  <p>Test code lives in a separate QC repo, so QC can write and review tests without touching the product. Set it up once per project:</p>
+  <ol class="steps">
+    <li><b>QC</b><span>Run <code>/ship-test --setup</code> from the project folder and name the QC repo. If there is none, the kit proposes one.</span></li>
+    <li><b>QC</b><span><span class="you">Approve the list</span> of files and downloads. An existing framework is kept. If it can't open a browser, the kit says so and proposes one that can.</span></li>
+    <li><b>QC</b><span>Put the test account in <code>.env</code> yourself. The kit never asks for or reads out a password.</span></li>
+    <li><b>QC</b><span>Push the QC repo and the project's config change, and get them merged. Until then, sessions on the main branch still run cases by hand.</span></li>
+  </ol>
+  <p>Then, for each ticket:</p>
+  <ol class="steps">
+    <li><b>QC</b><span>Run <code>/ship-test PROJ-123 --run</code>. The kit writes the missing tests on the branch <code>qc/PROJ-123</code> of the QC repo and runs them.</span></li>
+    <li><b>QC</b><span>Give the verdict on manual cases, then <span class="you">approve the commit</span> after the review.</span></li>
+    <li><b>QC</b><span>Push <code>qc/PROJ-123</code> and get it merged. Until then, nobody else has these tests.</span></li>
+  </ol>
+  <p><strong>By ticket or by EPIC?</strong> Both. Test files are grouped by feature, and each test is tagged with its ticket and EPIC. <code>--run</code> with a ticket key runs that ticket's tests; with an EPIC key it runs its stories' tests and the end-to-end journeys. Stories whose <code>qc/</code> branch is not merged are left out, and the kit names them.</p>
+  <table><thead><tr><th>Result</th><th>What it means</th></tr></thead><tbody>
+    <tr><td><code>pass</code></td><td>The test passed, or you confirmed a manual case</td></tr>
+    <tr><td><code>fail</code></td><td>The product is wrong. A red test is repeated by hand first; if the test is wrong, the kit fixes the test instead.</td></tr>
+    <tr><td><code>not run</code></td><td>Waiting for something: your verdict, the BA's answer, a login, or a test that is missing from this branch. The change is not accepted yet.</td></tr>
+  </tbody></table>
+</section>
+
+<section id="gates">
+  <h2>What needs a person</h2>
+  <p>These decisions stay with people in every mode, including <code>semi-auto</code>:</p>
+  <ul>
+    <li>Approving an intent, a spec or a plan</li>
+    <li>Merging, and deploying to production</li>
+    <li>Sending anything to a customer</li>
+    <li>Closing a ticket, setting <code>done</code>, or deleting anything</li>
+    <li>Changing test files during a bug fix</li>
+  </ul>
+  <p>Skills stop and ask by themselves. As a second safeguard, a hook (<code>hooks/gates.py</code>) watches Claude's commands and asks you before it:</p>
+  <ul>
+    <li>pushes to the main branch, force pushes, or deletes a branch</li>
+    <li>runs a production deploy, <code>terraform apply</code> or <code>terraform destroy</code></li>
+    <li>edits migrations, infrastructure or CI files</li>
+    <li>edits a test file while a bug fix is in progress</li>
+    <li>sets an intent to <code>done</code> before the <a href="#kb">knowledge base</a> is updated</li>
+    <li>deletes something on the tracker or closes a ticket</li>
+  </ul>
+  <p>If nobody is there to answer, as in CI or <code>claude -p</code>, the answer is no. Force-pushing or deleting the <a href="#hub">hub</a> branch is always refused.</p>
+  <details class="first" id="limits"><summary>What the hooks can't catch</summary><div>
+    <ul>
+      <li>Review records are local files, so a session could write one itself. We accept this for internal use.</li>
+      <li>The checks on protected files, locked tests and the knowledge base see Claude's edit tools, not files changed through shell commands.</li>
+      <li>Outside Claude, <code>git push --no-verify</code> skips the pre-push hook.</li>
+    </ul>
+    <p>Hooks prevent mistakes. They are not a security boundary. For hard control, use branch protection with a required approver on your git host.</p>
+  </div></details>
+</section>
+
+<section id="push">
+  <h2>The push check: no review, no push</h2>
+  <p>When you push or open an MR, the hook looks for a review of the exact commit you are sending.</p>
+  <table><thead><tr><th>The commit</th><th>The hook</th><th>What to do</th></tr></thead><tbody>
+    <tr><td>Reviewed, nothing Important</td><td>Lets it through</td><td>Open the MR</td></tr>
+    <tr><td>Never reviewed</td><td>Blocks it</td><td>Run <code>/ship-review</code>, then push</td></tr>
+    <tr><td>Reviewed, then more code was added</td><td>Blocks it, because the review covers an older commit</td><td>Run <code>/ship-review</code> again</td></tr>
+    <tr><td>Reviewed, then only documents or work logs were added</td><td>Lets it through</td><td>Nothing</td></tr>
+    <tr><td>Reviewed, with Important findings</td><td>Asks a person</td><td>Fix and review again, or let the lead decide</td></tr>
+  </tbody></table>
+  <p>For commits with no review, the team chooses in <code>CLAUDE.md</code>: <code>review-gate: block</code> (the default), <code>ask</code> to let a person decide, or <code>off</code>, which we don't recommend. The hook covers pushes made by Claude. To cover pushes from your own terminal, accept the pre-push hook that <code>/ship-init</code> offers.</p>
+  <details class="first"><summary>Example: a review record</summary><div>
+<pre>Review of 3f9c2a1 on PROJ-123-status-page, 2026-11-16, base main
+Verdict: important
+Important:
+- src/api/status.ts:42 — query is not filtered by customer
+  — customer A can see customer B's claim — passes: security
+Nit (at most 5):
+- src/api/status.ts:18 — variable name "d" is unclear
+Checked: spec, bugs, security, tests, project
+Not checked: e2e (no environment to run it yet)</pre>
+    <p class="quiet">Saved with the intent, as <code>intent/ID/reviews/SHA.md</code>, so the team can read it (no code excerpts). Keep the <code>Verdict:</code> line plain, with no bold: the hook reads it.</p>
+  </div></details>
+  <details><summary>Example: the message when a push is blocked</summary><div>
+<pre>HEAD (3f9c2a1b) has no AI review here.
+Run /ship-review on it first (it records
+reviews/3f9c2a1b...md with the intent), then
+push again. Reviewed on another machine: run
+scripts/ledger.py sync first. Code committed after a review needs a new
+review; intent and .ai/ files committed after
+it do not.</pre>
+  </div></details>
+</section>
+
+<p class="part">Reference: look things up here when you need them.</p>
+
+<section id="folder">
+  <h2>Intent folder and status</h2>
+  <p>Each change has one folder, <code>intent/ID/</code>. The ID is the ticket key, or a date and short name such as <code>20261115-checkout-retry</code>.</p>
+  <table><thead><tr><th>File</th><th>Holds</th><th>Approved by</th></tr></thead><tbody>
+    <tr><td><code>intent.md</code></td><td>What we want, why, and the current status</td><td>PO or BA; QC for bugs QC reports</td></tr>
+    <tr><td><code>spec.md</code></td><td>Requirements, acceptance, design</td><td>PO or BA</td></tr>
+    <tr><td><code>tests.md</code></td><td>Test cases and results</td><td>QC</td></tr>
+    <tr><td><code>links.md</code></td><td>Branches, MRs and review results</td><td>Nobody; skills fill it in</td></tr>
+    <tr><td><code>verify.md</code></td><td>Each verifier round: verdict, criteria, problems</td><td>Nobody; written by the build</td></tr>
+    <tr><td><code>reviews/SHA.md</code></td><td>The review of a commit; the push gate looks for it</td><td>Nobody; written by the review</td></tr>
+    <tr><td><code>decisions.tsv</code></td><td>Decisions a build took on its own, with their evidence (<code>semi-auto</code>, or on request)</td><td>Nobody; the review reads it</td></tr>
+    <tr><td><code>.ai/plans/ID.md</code></td><td>The plan, kept in the code repo so it is reviewed with the diff</td><td>Whoever does the work</td></tr>
+  </tbody></table>
+  <p>Status only moves forward:</p>
+  <pre>draft → approved → specified → planned → building → review → merged → testing → done</pre>
+  <p><code>approved</code> and <code>done</code> need a person's explicit yes. One intent has one owner and one branch. If two people would work in parallel, split it.</p>
+</section>
+
+<section id="hub">
+  <h2>The hub: one place for documents</h2>
+  <p>Documents left on a branch that never merges are lost to the team and to the metrics. So each project has one hub that holds its intents, knowledge base and work logs, whatever happens to the code branches.</p>
+  <table><thead><tr><th>Setting</th><th>Use it when</th><th>Where it is</th><th>BA, QC and PM</th></tr></thead><tbody>
+    <tr><td><code>hub: branch</code></td><td>There is one code repo (the default)</td><td>A separate branch, <code>ai/ledger</code>, checked out in <code>.ai-ledger/</code></td><td>Clone the repo and run <code>/ship-init</code>, or read the branch on claude.ai through a Git connector</td></tr>
+    <tr><td><code>hub: repo</code></td><td>There are several code repos, or BA and QC should clone only documents</td><td>A docs repo, such as <code>../PROJECT-docs</code></td><td>Clone the docs repo only</td></tr>
+  </tbody></table>
+  <ul>
+    <li>Skills commit and push documents to the hub for you. These pushes need no review.</li>
+    <li>If two people change the same file, the kit stops, names it, and leaves the fix to you.</li>
+    <li>The hub syncs when a session starts, and anything unsent is pushed when it ends.</li>
+    <li>If the docs repo doesn't exist, <code>/ship-init</code> creates it on your machine. You add the remote and push.</li>
+  </ul>
+  <p class="quiet">Older projects with no <code>hub:</code> setting still work for one more release. <code>/ship-init</code> offers to move them, using <code>ledger.py migrate</code>, which copies from every branch and deletes nothing.</p>
+</section>
+
+<section id="kb">
+  <h2>Knowledge base</h2>
+  <p>An intent describes only what changes. The knowledge base describes the whole system: its modules, the contracts between them, and past decisions. It lives in <code>kb/</code> on the hub and is kept small enough for Claude to load.</p>
+  <p>A module is a part of the system with one purpose. It can span several folders or repos. Its card has at most 150 lines and points to the code rather than copying it.</p>
+  <table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
+    <tr><td><code>/ship-kb discover</code></td><td>Surveys each repo and proposes a module map. <span class="you">Only a lead can approve it</span>, or someone with role <code>all</code>. Cards are written after that.</td></tr>
+    <tr><td><code>/ship-kb refresh</code></td><td>Updates cards after a merge or when they are out of date.</td></tr>
+    <tr><td><code>/ship-kb check</code></td><td>Reports old cards, files no module owns or two modules own, and circular dependencies.</td></tr>
+  </tbody></table>
+  <p>Specs use it to find what else a change affects, and list what must be updated under <code>## KB delta</code>. Builds load only the cards they need. Reviews flag contract changes that the intent didn't account for.</p>
+</section>
+
+<section id="map">
+  <h2>Intent map</h2>
+  <p>One page shows every intent, the modules it touched, its timeline, and what looks stuck. This is the map of the kit's own repo. <a href="../intent/graph.html" target="_blank" rel="noopener">Open it full screen</a>.</p>
+  <iframe src="../intent/graph.html" title="Intent map of the gdv-ai-kit repo" loading="lazy"></iframe>
+  <ul>
+    <li><strong>Map</strong> links intents to the modules they changed. A thicker line means more files. Click an intent or a module to highlight its connections.</li>
+    <li><strong>Matrix</strong> shows the same data as a table, which is easier to read when there are many intents.</li>
+    <li><strong>Timeline</strong> shows each intent from creation to last activity.</li>
+    <li><strong>Insights</strong> point out busy modules, intents with no activity for 7 days, frequent rework and undeclared links, each with a suggested next step.</li>
+  </ul>
+  <p>Skills update the map when an intent changes. To rebuild it by hand, run the command below. If two branches conflict on <code>graph.json</code> or <code>graph.html</code>, run it again and keep the new files; never edit them by hand.</p>
+  <pre>python3 "${CLAUDE_PLUGIN_ROOT}/scripts/intent-graph.py" --write</pre>
+  <p class="quiet">Modules are found through the intent ID in commit messages, so always include it. On class B projects, keep the map inside the team because it shows intent titles.</p>
+</section>
+
+<section id="worklog">
+  <h2>Work log</h2>
+  <p>Each skill run on an intent saves a small JSON file with its time, tokens, model and result. You don't have to do anything. Files go to <code>.ai/worklog/</code> on the hub, one per run, so branches never conflict. They hold no names, emails or secrets.</p>
+  <pre>{
+ "id": "PROJ-123",
+ "skill": "ship-build",
+ "outcome": "done",
+ "tokens": { "input": 41200, "output": 96800,
+             "cache_write": 118000, "cache_read": 364000 },
+ "elapsed_s": 5400,     // 90 minutes from start to stop
+ "active_s": 4320,      // 72 minutes of work; breaks over 10 minutes don't count
+ "models": ["claude-sonnet-5-5"],
+ "role": "dev",
+ "repo": "customer-portal"
+}</pre>
+  <p class="quiet">Shortened, with comments added for this page.</p>
+  <table><thead><tr><th>Outcome</th><th>Meaning</th></tr></thead><tbody>
+    <tr><td><code>done</code></td><td>The skill finished. For a review, nothing Important was found.</td></tr>
+    <tr><td><code>gate</code></td><td>It is waiting for a person. For a review, it found something Important.</td></tr>
+    <tr><td><code>blocked</code></td><td>Something is missing, such as an answer or an approved spec.</td></tr>
+    <tr><td><code>failed</code></td><td>The work did not succeed.</td></tr>
+    <tr><td><code>auto-closed</code></td><td>The session ended before the skill did, so a hook closed the record.</td></tr>
+  </tbody></table>
+  <p>To see the total for one change, or for the whole repo by change, role, skill and model:</p>
+  <pre>python3 "${CLAUDE_PLUGIN_ROOT}/scripts/work-log.py" show PROJ-123
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/work-log.py" report --md</pre>
+</section>
+
+<section id="metrics">
+  <h2>Metrics</h2>
+  <p>The numbers come from git history and the work log, not from the tracker or a spreadsheet. A PM can say "report", or run:</p>
+  <pre>python3 "${CLAUDE_PLUGIN_ROOT}/scripts/metrics.py" --since 2026-11-01 --until 2026-12-01 --md</pre>
+  <p>Add <code>--repo PATH</code> for each extra repo. <strong>Measure a baseline before the pilot</strong>, so you have something to compare with.</p>
+  <table><thead><tr><th>Number</th><th>Example</th><th>What it tells you</th></tr></thead><tbody>
+    <tr><td>Changes merged</td><td>12</td><td>How many changes reached the main branch.</td></tr>
+    <tr><td>Lead time, median</td><td>26.5 h</td><td>Half the changes took less than this, from intent to merge.</td></tr>
+    <tr><td>Lead time, p85</td><td>71 h</td><td>85% took this long or less. The slowest 15% show where work gets stuck.</td></tr>
+    <tr><td>First-pass review rate</td><td>67%</td><td>8 of 12 had nothing Important in their first review. High means the spec and plan were clear.</td></tr>
+    <tr><td>Rework rate</td><td>25%</td><td>3 of 12 had to be built again. If it keeps rising, look at specs and plans.</td></tr>
+    <tr><td>Tokens per merged change</td><td>500, of which 300 rework</td><td>The real AI cost. Use this to compare models: a cheap model that needs rework is not cheap.</td></tr>
+  </tbody></table>
+  <p class="quiet">Example figures. The token row uses tiny numbers to show the sum: build 100, review 50, rebuild 300, review 50.</p>
+  <h3>Reading them well</h3>
+  <ul>
+    <li>The kit sets no targets. Things are improving when lead time drops while first-pass and rework rates hold steady or get better.</li>
+    <li>Look at trends over several periods. With fewer than about 10 changes, the rates and p85 mean little.</li>
+    <li>Use the numbers to find bottlenecks and estimate cost. Never use them to rank people.</li>
+    <li>Changes without an ID in the commit are not counted. Missing data shows as <code>not measured</code>, not 0.</li>
+  </ul>
+  <details class="first"><summary>Exactly how each number is calculated</summary><div>
+    <ul>
+      <li><strong>Changes merged:</strong> commits on the main branch with an intent ID in the subject, including squash and rebase merges.</li>
+      <li><strong>Lead time:</strong> from the commit that first added <code>intent.md</code> to the merge. Changes with no intent are left out.</li>
+      <li><strong>First-pass review rate:</strong> only changes that were reviewed count. A first review that ends <code>done</code> passes; <code>gate</code> does not.</li>
+      <li><strong>Rework rate:</strong> the share of built intents where <code>/ship-build</code> finished twice, or ran again after a <code>gate</code> review. Waiting for plan approval is not rework. Fixes made by hand are not seen, so the real rate may be higher.</li>
+      <li><strong>Tokens per merged change:</strong> all runs of the changes merged in the period, even runs before it began, divided by the changes that have a work log. The rework share leaves out the reviews that follow a rebuild. Tokens on unmerged changes are listed separately.</li>
+      <li><strong>AI cost:</strong> tokens and active hours by skill and role. By model there are only tokens and run counts.</li>
+    </ul>
+  </div></details>
+  <p style="margin-top:16px">GlobalDev turns off Claude Code's own telemetry through managed settings. <code>/ship-doctor</code> warns you if it is on.</p>
+</section>
+
+<section id="settings">
+  <h2>Settings</h2>
+  <p>Team settings live in <code>CLAUDE.md</code> under <code>## AI-KIT</code>. Run <code>/ship-init</code> again to change them.</p>
+  <table><thead><tr><th>Key</th><th>Values</th><th>If not set</th></tr></thead><tbody>
+    <tr><td><code>mode</code></td><td><code>manual</code> asks at each decision point. <code>semi-auto</code> takes the safest option and notes open questions. Human decisions stay human in both.</td><td><code>manual</code></td></tr>
+    <tr><td><code>data-class</code></td><td><code>A</code>, <code>B</code> or <code>C</code>; see <a href="#data">Customer data</a></td><td><code>B</code></td></tr>
+    <tr><td><code>hub</code>, <code>intent-home</code></td><td><code>branch</code> or <code>repo</code>, and the path to the intents; see <a href="#hub">The hub</a></td><td>Older layout</td></tr>
+    <tr><td><code>adapter</code></td><td><code>jira</code>, <code>windshift</code> or <code>none</code></td><td><code>none</code></td></tr>
+    <tr><td><code>tracker-project</code></td><td>Project keys the kit may search</td><td>No tracker search</td></tr>
+    <tr><td><code>tracker-comments</code></td><td><code>on</code> lets skills comment on tickets without asking</td><td><code>off</code></td></tr>
+    <tr><td><code>review-gate</code></td><td><code>block</code>, <code>ask</code> or <code>off</code>; see <a href="#push">The push check</a></td><td><code>block</code></td></tr>
+    <tr><td><code>qc-signal</code></td><td><code>merge</code> or <code>ticket-status:NAME</code></td><td><code>merge</code></td></tr>
+    <tr><td><code>qc-url</code>, <code>qc-repo</code></td><td>The QC environment, and the repo for test code</td><td>Asks for the URL; no automation</td></tr>
+    <tr><td><code>qc-automate</code></td><td><code>on</code> or <code>off</code></td><td><code>on</code>, if there is a QC repo</td></tr>
+    <tr><td><code>worklog</code></td><td><code>remind</code>, <code>strict</code> (required) or <code>off</code></td><td><code>remind</code></td></tr>
+    <tr><td><code>model-easy</code>, <code>model-medium</code>, <code>model-hard</code>, <code>model-verify</code>, <code>model-review</code></td><td>Model and effort for each kind of work, such as <code>sonnet/medium</code></td><td>Your session's own model</td></tr>
+  </tbody></table>
+  <p>You can set your own <code>mode</code>, <code>qc-url</code> and <code>model-*</code> in <code>CLAUDE.local.md</code>; they win over the team's values. For a single run, add <code>--mode=manual</code> or <code>--mode=semi-auto</code>.</p>
+</section>
+
+<section id="data">
+  <h2>Customer data</h2>
+  <p>Each project has a data class, taken from the customer contract. If you don't know it, use B until the delivery lead confirms.</p>
+  <table><thead><tr><th>Class</th><th>The customer allows</th><th>What the kit does</th></tr></thead><tbody>
+    <tr><td><strong>A</strong></td><td>AI on code and data, under the contract</td><td>Works normally. Secrets and personal data are still off limits.</td></tr>
+    <tr><td><strong>B</strong></td><td>AI on code. Data must not leave, or only through an approved cloud such as Bedrock or Vertex AI</td><td>Uses synthetic data only.</td></tr>
+    <tr><td><strong>C</strong></td><td>No AI</td><td>Every skill stops at once.</td></tr>
+  </tbody></table>
+  <p>The <code>policy-client-data</code> skill loads by itself when work touches customer data. For machine setup, see <code>docs/platform.md</code>. To answer a customer who asks how AI handles their code, see <code>docs/client-ai-statement.md</code>, which is a draft and still needs legal approval.</p>
+</section>
+
+<section id="helpers">
+  <h2>Helper skills</h2>
+  <h3 id="helpers-builtin">Already in the kit</h3>
+  <p>These come from <a href="https://github.com/mattpocock/skills">mattpocock/skills</a>, shortened and adapted to the kit's approval steps. There is nothing to install, and you don't call them yourself: the kit reads each one when it needs it. If you have the original skills installed, the kit doesn't call them.</p>
+  <table><thead><tr><th>Original skill</th><th>Used by</th><th>When</th></tr></thead><tbody>
+    <tr><td><code>grilling</code></td><td><code>/ship-intent</code></td><td>Asking questions until an idea is clear</td></tr>
+    <tr><td><code>codebase-design</code></td><td><code>/ship-spec</code></td><td>A code interface is added or changed</td></tr>
+    <tr><td><code>tdd</code></td><td><code>/ship-build</code>, <code>/ship-test</code></td><td>Before writing or changing a test</td></tr>
+    <tr><td><code>diagnosing-bugs</code></td><td><code>/ship-build</code></td><td>Fixing a bug, or the same check fails twice</td></tr>
+  </tbody></table>
+  <p class="quiet">The notes on tests and debugging also borrow a few ideas from <a href="https://github.com/cursor/plugins/tree/main/pstack">pstack</a>. Sources and licence are in <code>THIRD_PARTY.md</code>.</p>
+  <h3 id="helpers-optional">Used if you have them installed</h3>
+  <p>Without these, the kit follows its own steps.</p>
+  <table><thead><tr><th>Kit skill</th><th>Can also use</th><th>For</th></tr></thead><tbody>
+    <tr><td><code>/ship-intent</code></td><td><code>product-management:write-spec</code></td><td>Brainstorming</td></tr>
+    <tr><td><code>/ship-spec</code></td><td><code>engineering:architecture</code>, <code>design:ux-copy</code></td><td>Design and interface text</td></tr>
+    <tr><td><code>/ship-review</code></td><td><code>code-review</code>, built into Claude Code</td><td>Finding bugs and security issues</td></tr>
+    <tr><td><code>/ship-kb</code></td><td><code>engineering:architecture</code>, <code>engineering:documentation</code></td><td>Decision records and card wording</td></tr>
+    <tr><td><code>/ship-maintain</code></td><td>Sentry tools</td><td>Reading signals</td></tr>
+  </tbody></table>
+</section>
+
+<section id="playbook">
+  <h2>Playbook mapping</h2>
+  <table><thead><tr><th>Anthropic playbook</th><th>In the kit</th></tr></thead><tbody>
+    <tr><td>Capture as intent.md</td><td><code>/ship-intent</code></td></tr>
+    <tr><td>Requirements and design</td><td><code>/ship-spec</code>, <code>policy-client-data</code></td></tr>
+    <tr><td>Plan mode as the default starting point</td><td><code>/ship-build</code>, planning step</td></tr>
+    <tr><td>The CLAUDE.md</td><td><code>/ship-init</code>, <code>templates/CLAUDE.md</code></td></tr>
+    <tr><td>Skills as institutional knowledge</td><td>The plugin itself, and the <code>policy-*</code> skills</td></tr>
+    <tr><td>Parallel sessions and subagents</td><td>One worktree per ticket; verifier and review in fresh sessions</td></tr>
+    <tr><td>Give Claude a feedback loop</td><td><code>/ship-build</code>, coding and bug-fix steps</td></tr>
+    <tr><td>Continuous evals in CI</td><td><code>evals/</code>, optional CI job</td></tr>
+    <tr><td>AI in the PR review loop</td><td><code>/ship-review</code>, <code>REVIEW.md</code></td></tr>
+    <tr><td>Hooks as approval gates</td><td><code>hooks/gates.py</code>, managed settings</td></tr>
+    <tr><td>CI/CD integration and deployment</td><td>Partly: scheduled <code>/ship-maintain</code>. People deploy.</td></tr>
+    <tr><td>Closing the loop on metrics</td><td><code>/ship-maintain</code>, <code>scripts/control-band.py</code></td></tr>
+  </tbody></table>
+</section>
+
+<section id="migrate">
+  <h2>Moving from 0.x</h2>
+  <p>Version 1 no longer runs on tracker statuses. Run <code>/ship-init</code>, then <code>/ship-doctor</code>. Leave old tickets as they are and start new work as intents.</p>
+  <table><thead><tr><th>0.x command</th><th>Use now</th></tr></thead><tbody>
+    <tr><td><code>/ship-ba-epic</code>, <code>/ship-pm-feedback</code></td><td><code>/ship-intent</code>, <code>/ship-maintain</code></td></tr>
+    <tr><td><code>/ship-lead-design</code>, <code>/ship-ba-epic-breakdown</code></td><td><code>/ship-spec</code></td></tr>
+    <tr><td><code>/ship-dev-execute</code></td><td><code>/ship-build</code></td></tr>
+    <tr><td><code>/ship-lead-ai-review</code></td><td><code>/ship-review</code></td></tr>
+    <tr><td><code>/ship-qc-testcases</code>, <code>/ship-qc-triage</code></td><td><code>/ship-test</code></td></tr>
+    <tr><td><code>/ship-next</code>, <code>/ship-*-next</code></td><td>Just say it, or <code>/ship-anything</code></td></tr>
+    <tr><td><code>/ship-pm-*</code>, <code>/ship-dev-deploy</code></td><td>Removed. Numbers come from <code>scripts/metrics.py</code>.</td></tr>
+  </tbody></table>
+</section>
+</main></div>
+</article>
+
+<article data-l="vi" lang="vi">
+<div class="hero"><div>
+  <h1>Làm phần mềm cùng AI-KIT</h1>
+  <p>Bạn nói với Claude việc cần làm bằng lời bình thường. Kit chọn skill phù hợp, làm việc, và dừng lại mỗi khi cần người quyết định. Tài liệu của mỗi thay đổi nằm chung một thư mục, từ ý tưởng ban đầu đến lúc release.</p>
+  <ol class="track">
+    <li><a href="#vi-stage-plan"><b>Plan</b><code>/ship-intent</code><span>Muốn gì và vì sao</span></a><em>PO hoặc BA duyệt</em></li>
+    <li><a href="#vi-stage-design"><b>Design</b><code>/ship-spec</code><span>Yêu cầu và thiết kế</span></a><em>PO hoặc BA duyệt</em></li>
+    <li><a href="#vi-stage-build"><b>Build</b><code>/ship-build</code><span>Lập plan rồi viết code</span></a><em>Dev duyệt plan</em></li>
+    <li><a href="#vi-stage-test"><b>Test</b><code>/ship-test</code><span>Viết và chạy test case</span></a><em>QC quyết định pass hay fail</em></li>
+    <li><a href="#vi-stage-deploy"><b>Deploy</b><code>/ship-review</code><span>Review trước khi commit</span></a><em>Người merge và deploy</em></li>
+    <li><a href="#vi-stage-maintain"><b>Maintain</b><code>/ship-maintain</code><span>Từ cảnh báo thành intent</span></a><em>Người phân loại</em></li>
+  </ol>
+  <p class="cap"><b>Màu hồng là chỗ người quyết định.</b> Vấn đề tìm thấy ở Maintain trở thành intent mới, và vòng làm việc bắt đầu lại. Dự án cần stage nào thì dùng stage đó. Kit dựa trên <a href="https://academy.claude.com/courses/ai-native-sdlc-playbook/introduction">AI-native SDLC playbook của Anthropic</a>.</p>
+</div></div>
+
+<div class="page">
+<nav class="toc" aria-label="Mục lục">
+  <b>Hướng dẫn</b>
+  <a href="#vi-start">Bắt đầu</a><a href="#vi-ship-anything">Không biết chạy gì?</a><a href="#vi-roles">Vai trò của bạn</a><a href="#vi-flows">Các bước theo loại dự án</a><a href="#vi-stages">Sáu stage</a><a href="#vi-qc">QC chạy gì, khi nào</a><a href="#vi-gates">Việc cần người quyết định</a><a href="#vi-push">Kiểm tra khi push</a>
+  <b>Tra cứu</b>
+  <a href="#vi-folder">Thư mục intent và trạng thái</a><a href="#vi-hub">Hub</a><a href="#vi-kb">Knowledge base</a><a href="#vi-map">Bản đồ intent</a><a href="#vi-worklog">Work log</a><a href="#vi-metrics">Số liệu</a><a href="#vi-settings">Cấu hình</a><a href="#vi-data">Dữ liệu khách hàng</a><a href="#vi-helpers">Skill hỗ trợ</a><a href="#vi-playbook">Đối chiếu playbook</a><a href="#vi-migrate">Chuyển từ 0.x</a>
+</nav>
+<main>
+
+<section id="vi-start">
+  <h2>Bắt đầu</h2>
+  <ol>
+    <li><strong>Cài đặt một lần cho mỗi repo.</strong> Gõ <code>/ship-init</code>. Kit hỏi vài câu, cho bạn xem sẽ thay đổi những gì, và chỉ ghi khi bạn đồng ý. Người vào dự án sau cũng chạy một lần để lưu vai trò của mình.</li>
+    <li><strong>Nói việc bạn muốn làm.</strong> "Làm ticket PROJ-123", "review giúp tôi", "QC cần làm gì?" Skill phù hợp sẽ tự chạy, bạn nói tiếng Việt hay tiếng Anh đều được.</li>
+    <li><strong>Thấy có gì không ổn thì chạy <code>/ship-doctor</code>.</strong> Lệnh này chỉ kiểm tra cài đặt, không sửa gì, và chỉ ra cách xử lý từng lỗi.</li>
+  </ol>
+  <details class="first"><summary>/ship-init thay đổi những gì?</summary><div>
+    <ul>
+      <li><code>CLAUDE.md</code> có thêm mục <code>## AI-KIT</code> chứa <a href="#vi-settings">cấu hình</a> chung của team. File này được commit.</li>
+      <li><code>CLAUDE.local.md</code> lưu vai trò và cấu hình riêng của bạn. File này không commit.</li>
+      <li>Thêm <code>REVIEW.md</code> nếu chưa có, và đưa <code>.ai-local/</code> (trạng thái riêng của máy bạn) vào <code>.gitignore</code>.</li>
+      <li>Tạo <a href="#vi-hub">hub</a>, nơi giữ toàn bộ tài liệu của dự án.</li>
+      <li>Bạn có thể chọn thêm git pre-push hook, job CI chạy eval, và ngưỡng auto-compact sớm hơn.</li>
+    </ul>
+    <p>Lệnh này không tự commit. Chỉ cần chạy lại khi muốn đổi cấu hình hoặc nâng cấp từ 0.x. Nếu dự án thuộc <a href="#vi-data">hạng C</a>, kit ghi lại điều đó rồi dừng.</p>
+  </div></details>
+</section>
+
+<section id="vi-ship-anything">
+  <h2>Không biết chạy gì? Gõ <code>/ship-anything</code></h2>
+  <p>Bạn có thể gõ kèm việc muốn làm, hoặc không gõ gì thêm. Kit đọc lời bạn, vai trò của bạn và những việc đang mở, nói ngắn gọn nên dùng skill nào và vì sao, rồi chạy skill đó. Ở chế độ <code>manual</code>, kit hỏi bạn trước khi chạy.</p>
+  <table><thead><tr><th>Bạn gõ <code>/ship-anything</code> và…</th><th>Kit nhận ra</th><th>Kit chạy</th></tr></thead><tbody>
+    <tr><td>"cho khách tự xem trạng thái hồ sơ"</td><td>Ý tưởng mới</td><td><code>/ship-intent</code></td></tr>
+    <tr><td><code>PROJ-123</code>, vai trò Dev</td><td>Ticket chưa có code</td><td><code>/ship-build PROJ-123</code></td></tr>
+    <tr><td>"làm tiếp"</td><td>Intent đã duyệt, chưa có plan</td><td><code>/ship-build</code> cho intent đó</td></tr>
+    <tr><td>"review"</td><td>Có việc chưa được review</td><td><code>/ship-review</code></td></tr>
+    <tr><td>không gì thêm, vai trò QC</td><td>Có việc đã merge mà chưa có test</td><td><code>/ship-test</code></td></tr>
+    <tr><td>"báo cáo", vai trò PM</td><td>Bạn cần số liệu</td><td>Báo cáo <a href="#vi-metrics">số liệu</a> và <a href="#vi-worklog">work log</a>, kèm các intent đang mở</td></tr>
+    <tr><td>"kit không chạy"</td><td>Cài đặt có vấn đề</td><td><code>/ship-doctor</code></td></tr>
+  </tbody></table>
+  <p>Nếu có nhiều skill phù hợp, kit đưa ra hai hoặc ba lựa chọn, cái nên dùng đứng đầu. Kit không bỏ qua bước duyệt nào, kể cả khi bạn bảo "làm bước tiếp theo". Riêng <code>/ship-init</code> và <code>/ship-maintain</code> thì bạn phải tự gõ.</p>
+</section>
+
+<section id="vi-roles">
+  <h2>Vai trò của bạn</h2>
+  <table><thead><tr><th>Vai trò</th><th>Bạn nói</th><th>Bạn làm và quyết định</th></tr></thead><tbody>
+    <tr><td><strong>BA, PO</strong></td><td>"Có yêu cầu mới"</td><td>Viết intent và spec từ ý tưởng, giải quyết các vấn đề được nêu, rồi duyệt. Làm được cả trên claude.ai qua connector Git.</td></tr>
+    <tr><td><strong>Dev</strong></td><td>"Làm ticket PROJ-123"</td><td>Tự duyệt plan của mình, sau đó build, review, commit và push.</td></tr>
+    <tr><td><strong>Lead</strong></td><td>"Review giúp tôi", hoặc một việc thiết kế</td><td>Review và merge MR, quyết định khi có lỗi Important, duyệt bản đồ module, giữ <code>REVIEW.md</code>. Task riêng và spike thì dùng <code>/ship-build</code>.</td></tr>
+    <tr><td><strong>QC</strong></td><td>"QC cần làm gì?"</td><td>Viết và chạy test case, báo bug, quyết định pass hay fail. QC không sửa code sản phẩm.</td></tr>
+    <tr><td><strong>PM</strong></td><td>"Báo cáo"</td><td>Theo dõi tiến độ và số liệu theo thay đổi và theo team, không theo cá nhân.</td></tr>
+    <tr><td><strong>On-call</strong></td><td><code>/ship-maintain SIGNAL</code></td><td>Phân loại tín hiệu từ production: sửa ngay, lên lịch hay bỏ qua.</td></tr>
+  </tbody></table>
+  <p class="quiet">Một người có thể giữ nhiều vai trò, và mỗi dự án một khác. Vai trò chỉ quyết định kit hiện việc gì trước, không cho thêm quyền.</p>
+</section>
+
+<section id="vi-flows">
+  <h2>Các bước theo loại dự án</h2>
+  <div class="tabs" role="tablist" aria-label="Loại dự án">
+    <button role="tab" id="vi-t-project" aria-controls="vi-f-project" aria-selected="true">Dự án mới</button>
+    <button role="tab" id="vi-t-jira" aria-controls="vi-f-jira" aria-selected="false">Dự án đang chạy, có ticket</button>
+    <button role="tab" id="vi-t-aug" aria-controls="vi-f-aug" aria-selected="false">Staff-aug hoặc ODC</button>
+    <button role="tab" id="vi-t-bug" aria-controls="vi-f-bug" aria-selected="false">Bug</button>
+    <button role="tab" id="vi-t-split" aria-controls="vi-f-split" aria-selected="false">Nhiều team hoặc hệ thống</button>
+  </div>
+  <div role="tabpanel" id="vi-f-project" aria-labelledby="vi-t-project">
+    <ol class="steps">
+      <li><b>BA, PO</b><span>Mô tả nhu cầu. <code>/ship-intent</code> viết intent và <span class="you">PO duyệt</span>.</span></li>
+      <li><b>BA</b><span>Chạy <code>/ship-spec ID</code>. Giải quyết từng vấn đề với người phụ trách, sau đó <span class="you">PO duyệt spec</span>.</span></li>
+      <li><b>QC</b><span>Viết test case bằng <code>/ship-test ID --plan</code> trong lúc Dev đang build.</span></li>
+      <li><b>Dev</b><span>Chạy <code>/ship-build ID</code>, <span class="you">duyệt plan</span>, rồi để kit viết code, test và kiểm chứng. Cuối cùng là review và commit. Sau đó bạn push.</span></li>
+      <li><b>Lead</b><span><span class="you">Review và merge MR.</span></span></li>
+      <li><b>QC</b><span>Chạy <code>/ship-test</code> để ghi nhận đã merge, rồi <code>--run</code>. Case nào fail thì <code>--bug</code> để chuyển lại cho Dev. Test mới nằm trên nhánh <code>qc/</code> cho tới khi bạn <a href="#vi-automation">push và nhờ merge</a>.</span></li>
+      <li><b>Người</b><span><span class="you">Deploy production, đặt <code>done</code> và đóng ticket.</span></span></li>
+      <li><b>On-call</b><span>Tín hiệu sau release đi qua <code>/ship-maintain</code> và quay lại thành intent mới.</span></li>
+    </ol>
+  </div>
+  <div role="tabpanel" id="vi-f-jira" aria-labelledby="vi-t-jira">
+    <p>Team đã có sẵn ticket, repo có thể chưa có tài liệu nào. Không cần viết bù tài liệu cho phần đã làm xong.</p>
+    <ol class="steps">
+      <li><b>Một lần</b><span>Chạy <code>/ship-init</code> và chọn tracker (Jira hoặc Windshift).</span></li>
+      <li><b>Dev</b><span>Nói "làm ticket PROJ-123". Kit đọc ticket và viết một intent ngắn. Ticket đã nhận làm được coi là đã duyệt, và không cần spec. Thiếu tiêu chí nghiệm thu thì kit hỏi bạn.</span></li>
+      <li><b>Dev</b><span><span class="you">Duyệt plan.</span> Kit viết code, kiểm chứng, review và commit. Sau đó bạn push.</span></li>
+      <li><b>QC</b><span>Gõ <code>/ship-test</code>. Kit tìm các ticket "Ready for QC" trên tracker và cho biết ticket nào chưa có test case. Cần đặt trước <code>tracker-project</code> và <code>qc-signal: ticket-status:Ready for QC</code>.</span></li>
+      <li><b>QC</b><span>Với mỗi ticket, chạy <code>--plan</code> rồi <code>--run</code>. Ticket chưa có intent thì kit tạo một intent ngắn. Muốn có test tự động, <a href="#vi-automation">thiết lập repo QC</a> một lần.</span></li>
+    </ol>
+  </div>
+  <div role="tabpanel" id="vi-f-aug" aria-labelledby="vi-t-aug">
+    <p>Khách hàng giữ quy trình và tracker. Bạn chủ yếu dùng Build, Test và Deploy.</p>
+    <ol class="steps">
+      <li><b>Một lần</b><span>Chạy <code>/ship-init</code> và chọn <a href="#vi-data">hạng dữ liệu</a> theo hợp đồng. Hạng C là không được dùng AI: dừng ở đây.</span></li>
+      <li><b>Dev</b><span>Nói "làm ticket ABC-42", <span class="you">duyệt plan</span>, rồi review, commit và push theo quy trình PR của khách.</span></li>
+      <li><b>Cả team</b><span>Kit chỉ đọc tracker. Với <code>tracker-comments: off</code>, kit chỉ comment khi bạn yêu cầu.</span></li>
+    </ol>
+  </div>
+  <div role="tabpanel" id="vi-f-bug" aria-labelledby="vi-t-bug">
+    <ol class="steps">
+      <li><b>QC</b><span>Chạy <code>/ship-test ID --bug</code>. Kit viết intent cho bug, <span class="you">QC duyệt</span>, kèm một test đang fail trên nhánh riêng. Lỗi trên production thì dùng <code>/ship-maintain URL</code>.</span></li>
+      <li><b>Dev</b><span>Chạy <code>/ship-build BUG-ID</code> trên nhánh đó. Test fail có trước, và file test bị khoá cho đến khi bản sửa được kiểm chứng: <span class="you">muốn sửa test phải có người đồng ý</span>.</span></li>
+      <li><b>Dev</b><span>Review, commit và push. <span class="you">Lead merge.</span></span></li>
+      <li><b>QC</b><span>Thêm regression case.</span></li>
+    </ol>
+  </div>
+  <div role="tabpanel" id="vi-f-split" aria-labelledby="vi-t-split">
+    <p>Một yêu cầu cần cả backend, web và có khi cả hệ thống của khách, mỗi phần do một người làm. Vì mỗi intent chỉ có một người phụ trách, hãy tách thành intent cha và các intent con.</p>
+    <ol class="steps">
+      <li><b>BA</b><span>Viết intent cha, ví dụ <code>PROJ-100</code>. <span class="you">PO duyệt.</span></span></li>
+      <li><b>BA, Lead</b><span>Trong spec cha, thống nhất tiêu chí nghiệm thu end-to-end và contract giữa các hệ thống (API, event, schema) trước khi có ai build.</span></li>
+      <li><b>BA</b><span><code>/ship-spec</code> tạo các intent con <code>PROJ-100-a</code>, <code>PROJ-100-b</code>, mỗi intent ghi rõ intent cha, người phụ trách, repo và phần nó phụ thuộc. <span class="you">PO duyệt.</span></span></li>
+      <li><b>Từng Dev</b><span>Build intent con của mình, không build intent cha. Phần phụ thuộc chưa merge thì dùng stub theo contract, hoặc chờ.</span></li>
+      <li><b>QC</b><span>Test từng intent con. Khi tất cả đã merge, <code>/ship-test</code> chuyển intent cha sang merged và bạn chạy test end-to-end.</span></li>
+      <li><b>Người</b><span><span class="you">Đặt <code>done</code> cho intent cha.</span></span></li>
+    </ol>
+  </div>
+  <h3 id="vi-parallel">Làm nhiều ticket cùng lúc</h3>
+  <p>Mở mỗi ticket một session, trong worktree riêng: <code>claude --worktree PROJ-123</code>. Bắt đầu với hai ticket. Chỉ tăng lên ba khi mọi thay đổi vẫn được review ngay trong ngày.</p>
+  <p>Các ticket sửa chung file thì nên làm lần lượt. Worktree cũng không tách riêng database, port hay file <code>.env</code>.</p>
+</section>
+
+<section id="vi-stages">
+  <h2>Sáu stage</h2>
+  <p>Thứ tự dưới đây theo playbook. Trong thực tế, review diễn ra ở cuối bước build, trước khi QC chạy test.</p>
+  <details class="stage first" id="vi-stage-plan"><summary>Plan <code>/ship-intent</code><small>Ghi lại ý tưởng trước khi thiết kế hay viết code</small></summary><div>
+    <ol>
+      <li>Bắt đầu từ một ý tưởng, một tài liệu hoặc một ticket.</li>
+      <li>Kit hỏi về kết quả mong muốn, lý do, ràng buộc, cách biết là đã thành công, và những gì nằm ngoài phạm vi. Chưa bàn đến giải pháp.</li>
+      <li>Kit viết <code>intent.md</code>, khoảng nửa trang, bằng lời của người đưa ra yêu cầu.</li>
+      <li><span class="you">PO hoặc BA duyệt.</span> Ticket đã nhận làm thì bỏ qua bước này.</li>
+    </ol>
+  </div></details>
+  <details class="stage" id="vi-stage-design"><summary>Design <code>/ship-spec</code><small>Biến intent đã duyệt thành yêu cầu kiểm chứng được</small></summary><div>
+    <ol>
+      <li>Kit đọc phần code liên quan, knowledge base và các chính sách áp dụng.</li>
+      <li>Kit viết <code>spec.md</code>: yêu cầu, tiêu chí nghiệm thu dạng Given/When/Then với giá trị cụ thể, thiết kế cho từng repo, các vấn đề cần giải quyết và câu hỏi còn mở.</li>
+      <li>Mỗi vấn đề ghi rõ người hoặc chính sách chịu trách nhiệm. Còn vấn đề chưa xong thì chưa build.</li>
+      <li>Việc lớn được <a href="#vi-flows" data-flow="vi-f-split">tách thành các intent con</a>, mỗi intent một người phụ trách.</li>
+      <li><span class="you">PO hoặc BA duyệt.</span></li>
+    </ol>
+  </div></details>
+  <details class="stage" id="vi-stage-build"><summary>Build <code>/ship-build</code><small>Lập plan, viết code, kiểm chứng, review và commit</small></summary><div>
+    <ol class="chain">
+      <li class="p"><b>1. Plan</b>Bạn duyệt trước khi viết code</li>
+      <li><b>2. Code</b>Chạy kiểm tra, đọc lỗi, sửa, lặp lại</li>
+      <li><b>3. Kiểm chứng</b>Một session mới kiểm tra kết quả</li>
+      <li><b>4. Review</b>Một session mới khác đọc diff</li>
+      <li class="p"><b>5. Commit</b>Khi bạn đồng ý; bạn tự push</li>
+      <li class="p"><b>6. Merge</b>Lead review MR</li>
+    </ol>
+    <ul>
+      <li>Kit đánh giá thay đổi là easy, medium hay hard. Chỉ mức easy mới có thể không cần viết plan.</li>
+      <li>Kiểm chứng không đạt thì quay lại bước 2. Review có lỗi Important cũng vậy, và được tính là làm lại trong số liệu.</li>
+      <li>Kit không bắt đầu nếu intent hoặc spec chưa duyệt, còn vấn đề chưa giải quyết, hoặc intent do người khác phụ trách.</li>
+      <li>Kit không tự push code, không merge, và không nới lỏng test để cho qua.</li>
+    </ul>
+  </div></details>
+  <details class="stage" id="vi-stage-test"><summary>Test <code>/ship-test</code><small>Viết test case, chạy test, báo bug</small></summary><div>
+    <table><thead><tr><th>Lệnh</th><th>Tác dụng</th></tr></thead><tbody>
+      <tr><td><code>/ship-test</code></td><td>Liệt kê việc QC cần làm, việc gấp trước. Khi bạn đồng ý, chuyển việc đã merge sang <code>merged</code>. Không skill nào khác ghi trạng thái này.</td></tr>
+      <tr><td><code>--plan</code></td><td>Viết <code>tests.md</code>: mỗi tiêu chí ít nhất một case, cộng các trường hợp biên. Mỗi case ghi là chạy tự động, hoặc chạy tay kèm lý do. Chưa viết code test. EPIC có từ một đến năm luồng end-to-end đi qua nhiều story.</td></tr>
+      <tr><td><code>--run</code></td><td>Viết các test tự động còn thiếu trong repo QC, chạy tất cả, làm các case tay trên trình duyệt, và chụp ảnh từng lỗi. Không dùng dữ liệu thật hay production.</td></tr>
+      <tr><td><code>--bug</code></td><td>Tạo intent cho bug và một test đang fail, trên nhánh để Dev làm tiếp.</td></tr>
+      <tr><td><code>--setup</code></td><td>Bắt đầu làm test tự động: repo QC, framework (web dùng Playwright), một smoke test chạy qua. Hỏi một lần trước khi cài.</td></tr>
+      <tr><td><code>--find</code></td><td>Tìm ticket trên tracker và intent trên hub theo từ khoá, <code>epic:KEY</code> hoặc <code>status:NAME</code>. Chỉ đọc.</td></tr>
+    </tbody></table>
+    <p>Test tự động được bật khi dự án có repo QC riêng. Không có thì các case chạy tay; kit không viết test end-to-end mới vào repo sản phẩm hay hub. Muốn tắt, dùng <code>--no-automate</code> cho một lần chạy, <code>qc-automate: off</code> cho cả dự án, hoặc ghi <code>manual: lý do</code> ở từng case. Xem <a href="#vi-automation">Test tự động trong repo QC</a>.</p>
+  </div></details>
+  <details class="stage" id="vi-stage-deploy"><summary>Deploy <code>/ship-review</code><small>Review trước khi commit</small></summary><div>
+    <ol>
+      <li>Một session mới, không biết người viết đã lập luận thế nào, đọc nhánh và phần chưa commit rồi đối chiếu với <code>REVIEW.md</code>, spec và plan.</li>
+      <li>Kết quả chia thành Important và Nit, mỗi lỗi ghi rõ file và dòng.</li>
+      <li><span class="you">Bạn sửa các lỗi Important, hoặc nói rõ là chấp nhận.</span> Nếu chấp nhận, Lead sẽ quyết định lúc push.</li>
+      <li>Khi bạn đồng ý, kit commit và ghi lại review cho đúng commit đó để bước <a href="#vi-push">kiểm tra khi push</a> tìm thấy.</li>
+    </ol>
+    <p>Skill này không tự duyệt, merge hay sửa code. <span class="you">Merge và deploy luôn do người làm.</span></p>
+  </div></details>
+  <details class="stage" id="vi-stage-maintain"><summary>Maintain <code>/ship-maintain</code><small>Biến tín hiệu production thành intent nháp</small></summary><div>
+    <ol>
+      <li>Đưa vào một URL Sentry, phản hồi của khách, hoặc kết quả của <code>control-band.py</code>. Script này so chỉ số với mức bình thường: lệch 1σ thì chỉ ghi lại, 2σ thì điều tra, 3σ thì cần xử lý.</li>
+      <li>Kit đọc code và các commit gần đây, tách rõ điều đã biết với điều còn là phỏng đoán.</li>
+      <li>Nếu đã có intent đang mở cho cùng nguyên nhân, kit thêm một dòng vào đó. Chưa có thì viết intent nháp.</li>
+      <li><span class="you">Người quyết định: sửa ngay, lên lịch hay bỏ qua.</span></li>
+    </ol>
+    <p>Skill chỉ chạy khi bạn gõ lệnh, hoặc qua job <code>claude -p</code> theo lịch để tạo bản nháp chờ phân loại. Không bao giờ deploy hay rollback. Với dự án hạng B, skill chỉ đọc loại lỗi, stack trace, số đếm, phiên bản release và thời điểm, không đọc nội dung sự kiện hay thông tin người dùng.</p>
+  </div></details>
+</section>
+
+<section id="vi-qc">
+  <h2>QC chạy gì, khi nào</h2>
+  <p>Chỉ cần gõ <code>/ship-test</code>, kit sẽ tự xác định. Bảng này cho biết kit dựa vào đâu.</p>
+  <table><thead><tr><th>Tình huống</th><th>Chạy</th></tr></thead><tbody>
+    <tr><td>Đã thống nhất tiêu chí nghiệm thu, chưa có <code>tests.md</code></td><td><code>/ship-test ID --plan</code></td></tr>
+    <tr><td>Ticket "Ready for QC" chưa có <code>tests.md</code></td><td><code>/ship-test KEY --plan</code></td></tr>
+    <tr><td>Nhánh đã merge nhưng trạng thái chưa là <code>merged</code></td><td><code>/ship-test</code>, rồi đồng ý</td></tr>
+    <tr><td>Sẵn sàng cho QC, code mới nhất chưa được test</td><td><code>/ship-test ID --run</code></td></tr>
+    <tr><td>Có case fail mà chưa báo bug</td><td><code>/ship-test ID --bug</code></td></tr>
+    <tr><td>Bản sửa bug đã merge, chưa có regression case</td><td><code>/ship-test BUG-ID --plan</code></td></tr>
+    <tr><td>Mọi intent con của một intent cha đã merge</td><td><code>/ship-test</code>, rồi <code>/ship-test PARENT --run</code></td></tr>
+    <tr><td>Dự án chưa có test tự động</td><td><code>/ship-test --setup</code></td></tr>
+  </tbody></table>
+  <p class="quiet">Thế nào là "sẵn sàng cho QC" tuỳ vào <code>qc-signal</code>: khi nhánh đã merge, hoặc khi ticket ở trạng thái bạn chọn.</p>
+
+  <h3 id="vi-automation">Test tự động trong repo QC</h3>
+  <p>Code test nằm ở một repo QC riêng, nhờ đó QC viết và review test mà không đụng vào sản phẩm. Mỗi dự án thiết lập một lần:</p>
+  <ol class="steps">
+    <li><b>QC</b><span>Chạy <code>/ship-test --setup</code> từ thư mục dự án và cho biết repo QC. Chưa có thì kit đề xuất tạo một repo.</span></li>
+    <li><b>QC</b><span><span class="you">Duyệt danh sách</span> file và các gói cần tải. Framework có sẵn được giữ nguyên. Nếu nó không mở được trình duyệt, kit nói rõ và đề xuất thêm một framework làm được.</span></li>
+    <li><b>QC</b><span>Tự điền tài khoản test vào <code>.env</code>. Kit không bao giờ hỏi hay hiện mật khẩu.</span></li>
+    <li><b>QC</b><span>Push repo QC và thay đổi cấu hình của dự án, rồi nhờ merge. Trước lúc đó, phiên làm việc trên nhánh chính vẫn chạy case bằng tay.</span></li>
+  </ol>
+  <p>Sau đó, với mỗi ticket:</p>
+  <ol class="steps">
+    <li><b>QC</b><span>Chạy <code>/ship-test PROJ-123 --run</code>. Kit viết các test còn thiếu trên nhánh <code>qc/PROJ-123</code> của repo QC rồi chạy.</span></li>
+    <li><b>QC</b><span>Kết luận các case chạy tay, rồi <span class="you">duyệt commit</span> sau khi review.</span></li>
+    <li><b>QC</b><span>Push <code>qc/PROJ-123</code> và nhờ merge. Trước lúc đó, người khác chưa có các test này.</span></li>
+  </ol>
+  <p><strong>Theo ticket hay theo EPIC?</strong> Cả hai. File test được xếp theo tính năng, mỗi test gắn tag ticket và EPIC của nó. <code>--run</code> với key của ticket thì chạy test của ticket đó; với key của EPIC thì chạy test của các story và các luồng end-to-end. Story nào có nhánh <code>qc/</code> chưa merge thì chưa được tính, và kit sẽ nêu tên.</p>
+  <table><thead><tr><th>Kết quả</th><th>Ý nghĩa</th></tr></thead><tbody>
+    <tr><td><code>pass</code></td><td>Test chạy qua, hoặc bạn đã xác nhận case chạy tay</td></tr>
+    <tr><td><code>fail</code></td><td>Sản phẩm sai. Test báo lỗi luôn được làm lại bằng tay trước; nếu test sai thì kit sửa test.</td></tr>
+    <tr><td><code>not run</code></td><td>Còn chờ: kết luận của bạn, câu trả lời của BA, tài khoản đăng nhập, hoặc test không có trên nhánh này. Thay đổi chưa được nghiệm thu.</td></tr>
+  </tbody></table>
+</section>
+
+<section id="vi-gates">
+  <h2>Việc cần người quyết định</h2>
+  <p>Những việc sau luôn do người quyết định, kể cả ở chế độ <code>semi-auto</code>:</p>
+  <ul>
+    <li>Duyệt intent, spec hoặc plan</li>
+    <li>Merge, và deploy production</li>
+    <li>Gửi bất cứ thứ gì cho khách hàng</li>
+    <li>Đóng ticket, đặt <code>done</code>, hoặc xoá</li>
+    <li>Sửa file test trong lúc sửa bug</li>
+  </ul>
+  <p>Các skill tự dừng lại để hỏi. Ngoài ra còn một lớp bảo vệ thứ hai: hook <code>hooks/gates.py</code> theo dõi lệnh của Claude và hỏi bạn trước khi Claude:</p>
+  <ul>
+    <li>push lên nhánh chính, force push hoặc xoá nhánh</li>
+    <li>deploy production, chạy <code>terraform apply</code> hoặc <code>terraform destroy</code></li>
+    <li>sửa file migration, hạ tầng hoặc CI</li>
+    <li>sửa file test khi đang sửa bug</li>
+    <li>chuyển intent sang <code>done</code> khi chưa cập nhật <a href="#vi-kb">knowledge base</a></li>
+    <li>xoá dữ liệu trên tracker hoặc đóng ticket</li>
+  </ul>
+  <p>Khi không có ai trả lời, như trong CI hoặc <code>claude -p</code>, câu trả lời mặc định là không. Force push hoặc xoá nhánh <a href="#vi-hub">hub</a> thì luôn bị từ chối.</p>
+  <details class="first" id="vi-limits"><summary>Những gì hook không chặn được</summary><div>
+    <ul>
+      <li>Kết quả review là file trên máy, nên một session có thể tự tạo ra file đó. Chúng ta chấp nhận điều này khi dùng nội bộ.</li>
+      <li>Phần kiểm tra file được bảo vệ, test bị khoá và knowledge base chỉ theo dõi công cụ sửa file của Claude, không thấy file bị sửa bằng lệnh shell.</li>
+      <li>Bên ngoài Claude, <code>git push --no-verify</code> bỏ qua pre-push hook.</li>
+    </ul>
+    <p>Hook giúp tránh nhầm lẫn, không phải lớp bảo mật. Muốn kiểm soát chặt, hãy bật branch protection và yêu cầu người duyệt trên git host.</p>
+  </div></details>
+</section>
+
+<section id="vi-push">
+  <h2>Kiểm tra khi push: chưa review thì chưa push</h2>
+  <p>Khi bạn push hoặc mở MR, hook tìm kết quả review của đúng commit đang gửi lên.</p>
+  <table><thead><tr><th>Commit</th><th>Hook</th><th>Bạn cần làm</th></tr></thead><tbody>
+    <tr><td>Đã review, không có lỗi Important</td><td>Cho qua</td><td>Mở MR</td></tr>
+    <tr><td>Chưa review</td><td>Chặn</td><td>Chạy <code>/ship-review</code> rồi push</td></tr>
+    <tr><td>Đã review, sau đó có thêm code</td><td>Chặn, vì review là của commit cũ</td><td>Chạy lại <code>/ship-review</code></td></tr>
+    <tr><td>Đã review, sau đó chỉ thêm tài liệu hoặc work log</td><td>Cho qua</td><td>Không cần làm gì</td></tr>
+    <tr><td>Đã review, có lỗi Important</td><td>Hỏi người</td><td>Sửa rồi review lại, hoặc để Lead quyết định</td></tr>
+  </tbody></table>
+  <p>Với commit chưa review, team chọn cách xử lý trong <code>CLAUDE.md</code>: <code>review-gate: block</code> (mặc định), <code>ask</code> để người quyết định, hoặc <code>off</code> (không khuyến khích). Hook này áp dụng cho lệnh push do Claude chạy. Muốn áp dụng cả khi bạn tự push từ terminal, hãy cài pre-push hook khi <code>/ship-init</code> hỏi.</p>
+  <details class="first"><summary>Ví dụ: kết quả review</summary><div>
+<pre>Review of 3f9c2a1 on PROJ-123-status-page, 2026-11-16, base main
+Verdict: important
+Important:
+- src/api/status.ts:42 — truy vấn không lọc theo khách hàng
+  — khách A xem được hồ sơ của khách B — passes: security
+Nit (at most 5):
+- src/api/status.ts:18 — tên biến "d" khó hiểu
+Checked: spec, bugs, security, tests, project
+Not checked: e2e (chưa có môi trường để chạy)</pre>
+    <p class="quiet">Lưu cùng intent, ở <code>intent/ID/reviews/SHA.md</code>, để cả team đọc được (không trích code). Dòng <code>Verdict:</code> phải để chữ thường, không in đậm, vì hook đọc dòng này.</p>
+  </div></details>
+  <details><summary>Ví dụ: thông báo khi push bị chặn</summary><div>
+<pre>HEAD (3f9c2a1b) has no AI review here.
+Run /ship-review on it first (it records
+reviews/3f9c2a1b...md with the intent), then
+push again. Reviewed on another machine: run
+scripts/ledger.py sync first. Code committed after a review needs a new
+review; intent and .ai/ files committed after
+it do not.</pre>
+  </div></details>
+</section>
+
+<p class="part">Phần tra cứu: xem khi cần.</p>
+
+<section id="vi-folder">
+  <h2>Thư mục intent và trạng thái</h2>
+  <p>Mỗi thay đổi có một thư mục <code>intent/ID/</code>. ID là key của ticket, hoặc ngày kèm tên ngắn như <code>20261115-checkout-retry</code>.</p>
+  <table><thead><tr><th>File</th><th>Nội dung</th><th>Người duyệt</th></tr></thead><tbody>
+    <tr><td><code>intent.md</code></td><td>Muốn gì, vì sao, và trạng thái hiện tại</td><td>PO hoặc BA; bug do QC báo thì QC duyệt</td></tr>
+    <tr><td><code>spec.md</code></td><td>Yêu cầu, tiêu chí nghiệm thu, thiết kế</td><td>PO hoặc BA</td></tr>
+    <tr><td><code>tests.md</code></td><td>Test case và kết quả</td><td>QC</td></tr>
+    <tr><td><code>links.md</code></td><td>Nhánh, MR và kết quả review</td><td>Không cần; skill tự điền</td></tr>
+    <tr><td><code>verify.md</code></td><td>Từng vòng verifier: kết luận, tiêu chí, vấn đề</td><td>Không cần; bước build ghi</td></tr>
+    <tr><td><code>reviews/SHA.md</code></td><td>Kết quả review của một commit; cổng push tìm file này</td><td>Không cần; bước review ghi</td></tr>
+    <tr><td><code>decisions.tsv</code></td><td>Các quyết định AI tự đưa ra khi build, kèm bằng chứng (<code>semi-auto</code>, hoặc khi được yêu cầu)</td><td>Không cần; bước review đọc</td></tr>
+    <tr><td><code>.ai/plans/ID.md</code></td><td>Plan, đặt trong repo code để review cùng diff</td><td>Người làm việc đó</td></tr>
+  </tbody></table>
+  <p>Trạng thái chỉ đi tới, không lùi lại:</p>
+  <pre>draft → approved → specified → planned → building → review → merged → testing → done</pre>
+  <p><code>approved</code> và <code>done</code> cần người đồng ý rõ ràng. Mỗi intent có một người phụ trách và một nhánh. Nếu hai người làm song song, hãy tách intent.</p>
+</section>
+
+<section id="vi-hub">
+  <h2>Hub: một nơi cho mọi tài liệu</h2>
+  <p>Tài liệu nằm trên một nhánh không bao giờ merge thì team không thấy, số liệu cũng thiếu. Vì vậy mỗi dự án có một hub giữ intent, knowledge base và work log, không phụ thuộc vào các nhánh code.</p>
+  <table><thead><tr><th>Cấu hình</th><th>Dùng khi</th><th>Nằm ở đâu</th><th>BA, QC và PM</th></tr></thead><tbody>
+    <tr><td><code>hub: branch</code></td><td>Dự án có một repo code (mặc định)</td><td>Nhánh riêng <code>ai/ledger</code>, mở ra ở <code>.ai-ledger/</code></td><td>Clone repo rồi chạy <code>/ship-init</code>, hoặc đọc nhánh này trên claude.ai qua connector Git</td></tr>
+    <tr><td><code>hub: repo</code></td><td>Có nhiều repo code, hoặc BA và QC chỉ cần clone tài liệu</td><td>Một repo tài liệu, ví dụ <code>../PROJECT-docs</code></td><td>Chỉ clone repo tài liệu</td></tr>
+  </tbody></table>
+  <ul>
+    <li>Skill tự commit và push tài liệu lên hub. Những lần push này không cần review.</li>
+    <li>Nếu hai người sửa cùng một file, kit dừng lại, báo tên file và để bạn xử lý.</li>
+    <li>Hub được đồng bộ khi mở session. Khi đóng session, phần chưa gửi sẽ được push.</li>
+    <li>Nếu chưa có repo tài liệu, <code>/ship-init</code> tạo trên máy bạn. Bạn tự thêm remote và push.</li>
+  </ul>
+  <p class="quiet">Dự án cũ chưa có <code>hub:</code> vẫn dùng được thêm một phiên bản. <code>/ship-init</code> sẽ đề nghị chuyển bằng <code>ledger.py migrate</code>; lệnh này chép từ mọi nhánh và không xoá gì.</p>
+</section>
+
+<section id="vi-kb">
+  <h2>Knowledge base</h2>
+  <p>Intent chỉ mô tả phần thay đổi. Knowledge base mô tả cả hệ thống: các module, contract giữa chúng, và những quyết định đã có. Nó nằm ở <code>kb/</code> trên hub và được giữ đủ nhỏ để Claude nạp vào.</p>
+  <p>Module là một phần của hệ thống có một mục đích riêng, có thể trải trên nhiều thư mục hoặc nhiều repo. Thẻ của mỗi module dài tối đa 150 dòng, chỉ dẫn tới code chứ không chép lại code.</p>
+  <table><thead><tr><th>Lệnh</th><th>Tác dụng</th></tr></thead><tbody>
+    <tr><td><code>/ship-kb discover</code></td><td>Khảo sát từng repo và đề xuất bản đồ module. <span class="you">Chỉ Lead được duyệt</span>, hoặc người có vai trò <code>all</code>. Duyệt xong mới viết thẻ.</td></tr>
+    <tr><td><code>/ship-kb refresh</code></td><td>Cập nhật thẻ sau khi merge hoặc khi thẻ đã cũ.</td></tr>
+    <tr><td><code>/ship-kb check</code></td><td>Báo thẻ đã cũ, file không thuộc module nào hoặc thuộc hai module, và phụ thuộc vòng.</td></tr>
+  </tbody></table>
+  <p>Khi viết spec, kit dùng knowledge base để tìm những phần bị ảnh hưởng và ghi những gì cần cập nhật vào <code>## KB delta</code>. Khi build, kit chỉ nạp các thẻ cần thiết. Khi review, kit báo nếu contract thay đổi mà intent chưa tính đến.</p>
+</section>
+
+<section id="vi-map">
+  <h2>Bản đồ intent</h2>
+  <p>Một trang cho thấy mọi intent, module đã chạm tới, dòng thời gian và những việc đang kẹt. Dưới đây là bản đồ của chính repo này. <a href="../intent/graph.html" target="_blank" rel="noopener">Mở toàn màn hình</a>.</p>
+  <iframe src="../intent/graph.html" title="Bản đồ intent của repo gdv-ai-kit" loading="lazy"></iframe>
+  <ul>
+    <li><strong>Map</strong> nối intent với các module đã sửa. Đường càng dày là càng nhiều file. Bấm vào một intent hoặc module để làm nổi các liên kết của nó.</li>
+    <li><strong>Matrix</strong> hiện cùng dữ liệu dưới dạng bảng, dễ đọc hơn khi có nhiều intent.</li>
+    <li><strong>Timeline</strong> cho thấy từng intent từ lúc tạo đến hoạt động gần nhất.</li>
+    <li><strong>Insights</strong> chỉ ra module bị sửa nhiều, intent không có hoạt động trong 7 ngày, việc phải làm lại nhiều và liên hệ chưa khai báo, kèm gợi ý nên làm gì tiếp.</li>
+  </ul>
+  <p>Skill tự cập nhật bản đồ khi intent thay đổi. Muốn tạo lại, chạy lệnh dưới đây. Nếu hai nhánh xung đột ở <code>graph.json</code> hoặc <code>graph.html</code>, chạy lại lệnh và giữ file mới, không sửa bằng tay.</p>
+  <pre>python3 "${CLAUDE_PLUGIN_ROOT}/scripts/intent-graph.py" --write</pre>
+  <p class="quiet">Kit tìm module qua ID của intent trong commit message, nên hãy luôn ghi ID. Với dự án hạng B, chỉ chia sẻ bản đồ trong team vì trang có tiêu đề các intent.</p>
+</section>
+
+<section id="vi-worklog">
+  <h2>Work log</h2>
+  <p>Mỗi lần skill chạy cho một intent, kit lưu một file JSON nhỏ gồm thời gian, token, model và kết quả. Bạn không cần làm gì. File nằm ở <code>.ai/worklog/</code> trên hub, mỗi lần chạy một file nên các nhánh không xung đột. File không chứa tên, email hay thông tin bí mật.</p>
+  <pre>{
+ "id": "PROJ-123",
+ "skill": "ship-build",
+ "outcome": "done",
+ "tokens": { "input": 41200, "output": 96800,
+             "cache_write": 118000, "cache_read": 364000 },
+ "elapsed_s": 5400,     // 90 phút từ lúc bắt đầu đến lúc kết thúc
+ "active_s": 4320,      // 72 phút làm việc; không tính quãng nghỉ trên 10 phút
+ "models": ["claude-sonnet-5-5"],
+ "role": "dev",
+ "repo": "customer-portal"
+}</pre>
+  <p class="quiet">Đã rút gọn, chú thích chỉ có trên trang này.</p>
+  <table><thead><tr><th>Kết quả</th><th>Ý nghĩa</th></tr></thead><tbody>
+    <tr><td><code>done</code></td><td>Skill đã xong. Với review: không có lỗi Important.</td></tr>
+    <tr><td><code>gate</code></td><td>Đang chờ người quyết định. Với review: có lỗi Important.</td></tr>
+    <tr><td><code>blocked</code></td><td>Còn thiếu thứ gì đó, như một câu trả lời hoặc spec đã duyệt.</td></tr>
+    <tr><td><code>failed</code></td><td>Làm không thành công.</td></tr>
+    <tr><td><code>auto-closed</code></td><td>Session kết thúc trước khi skill xong, hook đã đóng bản ghi.</td></tr>
+  </tbody></table>
+  <p>Xem tổng của một thay đổi, hoặc của cả repo theo thay đổi, vai trò, skill và model:</p>
+  <pre>python3 "${CLAUDE_PLUGIN_ROOT}/scripts/work-log.py" show PROJ-123
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/work-log.py" report --md</pre>
+</section>
+
+<section id="vi-metrics">
+  <h2>Số liệu</h2>
+  <p>Số liệu lấy từ lịch sử git và work log, không lấy từ tracker hay bảng tính. PM chỉ cần nói "báo cáo", hoặc chạy:</p>
+  <pre>python3 "${CLAUDE_PLUGIN_ROOT}/scripts/metrics.py" --since 2026-11-01 --until 2026-12-01 --md</pre>
+  <p>Có thêm repo nào thì thêm <code>--repo PATH</code>. <strong>Hãy đo một lần trước khi pilot</strong> để sau này có mốc so sánh.</p>
+  <table><thead><tr><th>Số</th><th>Ví dụ</th><th>Cho biết điều gì</th></tr></thead><tbody>
+    <tr><td>Số thay đổi đã merge</td><td>12</td><td>Bao nhiêu thay đổi đã vào nhánh chính.</td></tr>
+    <tr><td>Lead time, trung vị</td><td>26,5 giờ</td><td>Một nửa số thay đổi mất ít thời gian hơn mức này, tính từ intent đến merge.</td></tr>
+    <tr><td>Lead time, p85</td><td>71 giờ</td><td>85% thay đổi xong trong mức này. 15% chậm nhất cho thấy việc hay kẹt ở đâu.</td></tr>
+    <tr><td>Tỉ lệ review đạt lần đầu</td><td>67%</td><td>8 trên 12 thay đổi không có lỗi Important ở lần review đầu. Số cao nghĩa là spec và plan đủ rõ.</td></tr>
+    <tr><td>Tỉ lệ làm lại</td><td>25%</td><td>3 trên 12 thay đổi phải build lại. Nếu cứ tăng, hãy xem lại spec và plan.</td></tr>
+    <tr><td>Token cho mỗi thay đổi đã merge</td><td>500, trong đó 300 là làm lại</td><td>Chi phí AI thực tế. Dùng số này để so sánh model: model rẻ mà phải làm lại nhiều thì không rẻ.</td></tr>
+  </tbody></table>
+  <p class="quiet">Số minh hoạ. Dòng token dùng số nhỏ để dễ cộng: build 100, review 50, build lại 300, review 50.</p>
+  <h3>Đọc số liệu cho đúng</h3>
+  <ul>
+    <li>Kit không đặt chỉ tiêu. Tình hình tốt lên khi lead time giảm mà tỉ lệ review đạt lần đầu và tỉ lệ làm lại không xấu đi.</li>
+    <li>Hãy xem xu hướng qua nhiều kỳ. Dưới khoảng 10 thay đổi thì các tỉ lệ và p85 chưa nói lên nhiều.</li>
+    <li>Dùng số liệu để tìm chỗ nghẽn và ước tính chi phí. Không dùng để xếp hạng cá nhân.</li>
+    <li>Thay đổi không ghi ID trong commit sẽ không được tính. Thiếu dữ liệu thì hiện <code>not measured</code>, không phải 0.</li>
+  </ul>
+  <details class="first"><summary>Cách tính từng số</summary><div>
+    <ul>
+      <li><strong>Số thay đổi đã merge:</strong> các commit trên nhánh chính có ID của intent trong dòng tiêu đề, kể cả squash và rebase.</li>
+      <li><strong>Lead time:</strong> từ commit đầu tiên thêm <code>intent.md</code> đến lúc merge. Thay đổi không có intent thì không tính.</li>
+      <li><strong>Tỉ lệ review đạt lần đầu:</strong> chỉ tính những thay đổi đã review. Lần review đầu kết thúc bằng <code>done</code> là đạt, <code>gate</code> là không đạt.</li>
+      <li><strong>Tỉ lệ làm lại:</strong> phần intent đã build mà <code>/ship-build</code> hoàn thành hai lần, hoặc chạy lại sau một review <code>gate</code>. Chờ duyệt plan không phải làm lại. Sửa bằng tay thì kit không thấy, nên con số thật có thể cao hơn.</li>
+      <li><strong>Token cho mỗi thay đổi đã merge:</strong> cộng mọi lần chạy của các thay đổi merge trong kỳ, kể cả lần chạy trước đó, rồi chia cho số thay đổi có work log. Phần làm lại chưa gồm các lần review sau khi build lại. Token của thay đổi chưa merge được ghi riêng.</li>
+      <li><strong>Chi phí AI:</strong> token và số giờ làm việc theo skill và vai trò. Theo model thì chỉ có token và số lần chạy.</li>
+    </ul>
+  </div></details>
+  <p style="margin-top:16px">GlobalDev tắt telemetry của Claude Code bằng managed settings. Nếu telemetry đang bật, <code>/ship-doctor</code> sẽ báo.</p>
+</section>
+
+<section id="vi-settings">
+  <h2>Cấu hình</h2>
+  <p>Cấu hình của team nằm trong <code>CLAUDE.md</code>, mục <code>## AI-KIT</code>. Muốn đổi thì chạy lại <code>/ship-init</code>.</p>
+  <table><thead><tr><th>Khoá</th><th>Giá trị</th><th>Khi không đặt</th></tr></thead><tbody>
+    <tr><td><code>mode</code></td><td><code>manual</code> hỏi ở từng điểm quyết định. <code>semi-auto</code> chọn cách an toàn nhất và ghi lại câu hỏi còn mở. Ở cả hai chế độ, việc của người vẫn do người quyết định.</td><td><code>manual</code></td></tr>
+    <tr><td><code>data-class</code></td><td><code>A</code>, <code>B</code> hoặc <code>C</code>; xem <a href="#vi-data">Dữ liệu khách hàng</a></td><td><code>B</code></td></tr>
+    <tr><td><code>hub</code>, <code>intent-home</code></td><td><code>branch</code> hoặc <code>repo</code>, và đường dẫn tới intent; xem <a href="#vi-hub">Hub</a></td><td>Cách bố trí cũ</td></tr>
+    <tr><td><code>adapter</code></td><td><code>jira</code>, <code>windshift</code> hoặc <code>none</code></td><td><code>none</code></td></tr>
+    <tr><td><code>tracker-project</code></td><td>Các project key mà kit được tìm</td><td>Không tìm trên tracker</td></tr>
+    <tr><td><code>tracker-comments</code></td><td><code>on</code> cho phép skill comment vào ticket mà không hỏi</td><td><code>off</code></td></tr>
+    <tr><td><code>review-gate</code></td><td><code>block</code>, <code>ask</code> hoặc <code>off</code>; xem <a href="#vi-push">Kiểm tra khi push</a></td><td><code>block</code></td></tr>
+    <tr><td><code>qc-signal</code></td><td><code>merge</code> hoặc <code>ticket-status:NAME</code></td><td><code>merge</code></td></tr>
+    <tr><td><code>qc-url</code>, <code>qc-repo</code></td><td>Môi trường QC, và repo chứa code test</td><td>Hỏi URL; không có test tự động</td></tr>
+    <tr><td><code>qc-automate</code></td><td><code>on</code> hoặc <code>off</code></td><td><code>on</code>, nếu có repo QC</td></tr>
+    <tr><td><code>worklog</code></td><td><code>remind</code>, <code>strict</code> (bắt buộc) hoặc <code>off</code></td><td><code>remind</code></td></tr>
+    <tr><td><code>model-easy</code>, <code>model-medium</code>, <code>model-hard</code>, <code>model-verify</code>, <code>model-review</code></td><td>Model và mức effort cho từng loại việc, ví dụ <code>sonnet/medium</code></td><td>Model của session hiện tại</td></tr>
+  </tbody></table>
+  <p>Bạn có thể đặt <code>mode</code>, <code>qc-url</code> và <code>model-*</code> riêng trong <code>CLAUDE.local.md</code>; giá trị này được ưu tiên hơn của team. Muốn đổi cho một lần chạy, thêm <code>--mode=manual</code> hoặc <code>--mode=semi-auto</code>.</p>
+</section>
+
+<section id="vi-data">
+  <h2>Dữ liệu khách hàng</h2>
+  <p>Mỗi dự án có một hạng dữ liệu, căn cứ vào hợp đồng với khách. Chưa rõ thì dùng B cho đến khi delivery lead xác nhận.</p>
+  <table><thead><tr><th>Hạng</th><th>Khách hàng cho phép</th><th>Kit làm gì</th></tr></thead><tbody>
+    <tr><td><strong>A</strong></td><td>Dùng AI trên code và dữ liệu, theo hợp đồng</td><td>Hoạt động bình thường. Vẫn không được dùng thông tin bí mật và dữ liệu cá nhân.</td></tr>
+    <tr><td><strong>B</strong></td><td>Dùng AI trên code. Dữ liệu không được ra ngoài, hoặc chỉ qua cloud đã duyệt như Bedrock hay Vertex AI</td><td>Chỉ dùng dữ liệu giả lập.</td></tr>
+    <tr><td><strong>C</strong></td><td>Không dùng AI</td><td>Mọi skill dừng ngay.</td></tr>
+  </tbody></table>
+  <p>Skill <code>policy-client-data</code> tự chạy khi công việc chạm tới dữ liệu khách hàng. Cách cài đặt máy có trong <code>docs/platform.md</code>. Khi khách hỏi AI xử lý code của họ thế nào, xem <code>docs/client-ai-statement.md</code>; đây là bản nháp, còn chờ pháp chế duyệt.</p>
+</section>
+
+<section id="vi-helpers">
+  <h2>Skill hỗ trợ</h2>
+  <h3 id="vi-helpers-builtin">Có sẵn trong kit</h3>
+  <p>Các skill này lấy từ <a href="https://github.com/mattpocock/skills">mattpocock/skills</a>, được viết gọn lại cho khớp với các bước duyệt của kit. Bạn không cần cài và cũng không cần tự gọi: kit tự đọc khi cần. Nếu bạn đã cài bản gốc, kit cũng không gọi tới bản đó.</p>
+  <table><thead><tr><th>Skill gốc</th><th>Dùng trong</th><th>Khi nào</th></tr></thead><tbody>
+    <tr><td><code>grilling</code></td><td><code>/ship-intent</code></td><td>Hỏi cho tới khi ý tưởng rõ ràng</td></tr>
+    <tr><td><code>codebase-design</code></td><td><code>/ship-spec</code></td><td>Thêm hoặc đổi một interface trong code</td></tr>
+    <tr><td><code>tdd</code></td><td><code>/ship-build</code>, <code>/ship-test</code></td><td>Trước khi viết hoặc sửa test</td></tr>
+    <tr><td><code>diagnosing-bugs</code></td><td><code>/ship-build</code></td><td>Sửa bug, hoặc một bước kiểm tra fail hai lần</td></tr>
+  </tbody></table>
+  <p class="quiet">Phần viết test và gỡ lỗi còn mượn vài ý từ <a href="https://github.com/cursor/plugins/tree/main/pstack">pstack</a>. Nguồn và giấy phép ghi trong <code>THIRD_PARTY.md</code>.</p>
+  <h3 id="vi-helpers-optional">Dùng thêm nếu bạn đã cài</h3>
+  <p>Chưa cài thì kit làm theo các bước của mình.</p>
+  <table><thead><tr><th>Skill của kit</th><th>Có thể dùng thêm</th><th>Để làm gì</th></tr></thead><tbody>
+    <tr><td><code>/ship-intent</code></td><td><code>product-management:write-spec</code></td><td>Brainstorm</td></tr>
+    <tr><td><code>/ship-spec</code></td><td><code>engineering:architecture</code>, <code>design:ux-copy</code></td><td>Thiết kế và nội dung trên giao diện</td></tr>
+    <tr><td><code>/ship-review</code></td><td><code>code-review</code>, có sẵn trong Claude Code</td><td>Tìm bug và lỗi bảo mật</td></tr>
+    <tr><td><code>/ship-kb</code></td><td><code>engineering:architecture</code>, <code>engineering:documentation</code></td><td>Ghi lại quyết định và viết thẻ</td></tr>
+    <tr><td><code>/ship-maintain</code></td><td>Công cụ của Sentry</td><td>Đọc tín hiệu</td></tr>
+  </tbody></table>
+</section>
+
+<section id="vi-playbook">
+  <h2>Đối chiếu playbook</h2>
+  <table><thead><tr><th>Playbook của Anthropic</th><th>Trong kit</th></tr></thead><tbody>
+    <tr><td>Capture as intent.md</td><td><code>/ship-intent</code></td></tr>
+    <tr><td>Requirements and design</td><td><code>/ship-spec</code>, <code>policy-client-data</code></td></tr>
+    <tr><td>Plan mode as the default starting point</td><td><code>/ship-build</code>, bước lập plan</td></tr>
+    <tr><td>The CLAUDE.md</td><td><code>/ship-init</code>, <code>templates/CLAUDE.md</code></td></tr>
+    <tr><td>Skills as institutional knowledge</td><td>Chính plugin này, và các skill <code>policy-*</code></td></tr>
+    <tr><td>Parallel sessions and subagents</td><td>Mỗi ticket một worktree; kiểm chứng và review ở session mới</td></tr>
+    <tr><td>Give Claude a feedback loop</td><td><code>/ship-build</code>, bước viết code và sửa bug</td></tr>
+    <tr><td>Continuous evals in CI</td><td><code>evals/</code>, job CI tuỳ chọn</td></tr>
+    <tr><td>AI in the PR review loop</td><td><code>/ship-review</code>, <code>REVIEW.md</code></td></tr>
+    <tr><td>Hooks as approval gates</td><td><code>hooks/gates.py</code>, managed settings</td></tr>
+    <tr><td>CI/CD integration and deployment</td><td>Một phần: chạy <code>/ship-maintain</code> theo lịch. Deploy do người làm.</td></tr>
+    <tr><td>Closing the loop on metrics</td><td><code>/ship-maintain</code>, <code>scripts/control-band.py</code></td></tr>
+  </tbody></table>
+</section>
+
+<section id="vi-migrate">
+  <h2>Chuyển từ 0.x</h2>
+  <p>Bản 1 không còn chạy theo trạng thái trên tracker. Chạy <code>/ship-init</code>, rồi <code>/ship-doctor</code>. Ticket cũ giữ nguyên, việc mới thì bắt đầu bằng intent.</p>
+  <table><thead><tr><th>Lệnh 0.x</th><th>Nay dùng</th></tr></thead><tbody>
+    <tr><td><code>/ship-ba-epic</code>, <code>/ship-pm-feedback</code></td><td><code>/ship-intent</code>, <code>/ship-maintain</code></td></tr>
+    <tr><td><code>/ship-lead-design</code>, <code>/ship-ba-epic-breakdown</code></td><td><code>/ship-spec</code></td></tr>
+    <tr><td><code>/ship-dev-execute</code></td><td><code>/ship-build</code></td></tr>
+    <tr><td><code>/ship-lead-ai-review</code></td><td><code>/ship-review</code></td></tr>
+    <tr><td><code>/ship-qc-testcases</code>, <code>/ship-qc-triage</code></td><td><code>/ship-test</code></td></tr>
+    <tr><td><code>/ship-next</code>, <code>/ship-*-next</code></td><td>Nói việc cần làm, hoặc <code>/ship-anything</code></td></tr>
+    <tr><td><code>/ship-pm-*</code>, <code>/ship-dev-deploy</code></td><td>Đã bỏ. Số liệu lấy từ <code>scripts/metrics.py</code>.</td></tr>
+  </tbody></table>
+</section>
+</main></div>
+</article>
+
+<footer>GDV AI-KIT · plugin <code>gdv-ai-kit</code> 1.13.1 · GlobalDev · 2026-12-27</footer>
+
+<script>
+(function(){
+  var root=document.documentElement;
+  var $=function(s,el){return [].slice.call((el||document).querySelectorAll(s));};
+  var byId=function(id){return document.getElementById(id);};
+  var save=function(k,v){try{localStorage.setItem(k,v);}catch(e){}};
+  var setHash=function(id){try{history.replaceState(null,'','#'+id);}catch(e){}};
+  var bare=function(id){return id.replace(/^vi-/,'');};
+  var local=function(id){return (root.dataset.lang==='vi'?'vi-':'')+bare(id);};
+
+  // Section ids of the page before the 2026-12 rewrite.
+  var OLD={'bat-dau':'start','so-do':'stages','vai-tro':'roles','flow':'flows','skills':'stages','skill-ngoai':'helpers','trang-thai':'folder','cong':'gates','hook-review':'push','tai-lieu':'hub','ledger':'hub','graph':'map','nen-tang':'data','doi-chieu':'playbook','chuyen-doi':'migrate','tai-lieu-chi-tiet':'folder'};
+
+  // Table headings repeated in each cell, for the stacked layout on phones.
+  $('table').forEach(function(t){
+    var h=$('th',t).map(function(c){return c.textContent;});
+    $('tbody tr',t).forEach(function(r){$('td',r).forEach(function(c,i){c.dataset.h=h[i];});});
+  });
+
+  // Project type tabs, kept the same in both languages.
+  function showFlow(id){
+    id=bare(id);
+    if(!byId(id))return;
+    $('.tabs button').forEach(function(b){
+      var on=bare(b.getAttribute('aria-controls'))===id;
+      b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;
+      byId(b.getAttribute('aria-controls')).hidden=!on;
+    });
+    save('aikit-flow',id);
+  }
+  $('.tabs').forEach(function(g){
+    var bs=$('button',g);
+    bs.forEach(function(b,i){
+      b.addEventListener('click',function(){showFlow(b.getAttribute('aria-controls'));});
+      b.addEventListener('keydown',function(e){
+        var d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;
+        e.preventDefault();var n=bs[(i+d+bs.length)%bs.length];n.focus();n.click();
+      });
+    });
+  });
+  var flow='f-project';
+  try{flow=localStorage.getItem('aikit-flow')||flow;}catch(e){}
+  showFlow(byId(flow)?flow:'f-project');
+
+  function go(id){
+    var el=byId(id);if(!el)return;
+    if(el.tagName==='DETAILS')el.open=true;
+    if(el.getAttribute('role')==='tabpanel')showFlow(id);
+    el.scrollIntoView();setHash(id);
+  }
+  document.addEventListener('click',function(e){
+    var a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a)return;
+    e.preventDefault();menu(false);
+    if(a.dataset.flow)showFlow(a.dataset.flow);
+    go(a.getAttribute('href').slice(1));
+  });
+
+  // Language. The reader stays at the same section, with the same details open.
+  function current(){
+    var best=null;
+    $('article[data-l="'+root.dataset.lang+'"] section').forEach(function(s){if(s.getBoundingClientRect().top<=140)best=s;});
+    return best;
+  }
+  function mark(){
+    $('.langs button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.set===root.dataset.lang);});
+  }
+  function setLang(l){
+    if(l===root.dataset.lang)return;
+    var from=current(),top=from?from.getBoundingClientRect().top:0,y=window.scrollY;
+    var a=$('article details'),half=a.length/2,en=root.dataset.lang==='en';
+    for(var i=0;i<half;i++)(en?a[i+half]:a[i]).open=(en?a[i]:a[i+half]).open;
+    root.dataset.lang=root.lang=l;save('aikit-lang',l);mark();
+    if(from){
+      var to=byId(local(from.id)),h=from.id;
+      window.scrollTo(0,to.getBoundingClientRect().top+window.scrollY-Math.max(top,156-to.offsetHeight));
+      setHash(local(h));
+    }else{
+      window.scrollTo(0,y);
+      if(location.hash)setHash(local(location.hash.slice(1)));
+    }
+    spy();
+  }
+  $('.langs button').forEach(function(b){b.addEventListener('click',function(){setLang(b.dataset.set);});});
+  mark();
+
+  // Contents: the current section, and the panel on small screens.
+  function spy(){
+    var c=current();
+    $('.toc a').forEach(function(a){
+      if(c&&a.getAttribute('href')==='#'+c.id)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current');
+    });
+  }
+  var queued=false;
+  addEventListener('scroll',function(){if(queued)return;queued=true;requestAnimationFrame(function(){queued=false;spy();});},{passive:true});
+  function menu(open){document.body.classList.toggle('toc-open',open);byId('menu').setAttribute('aria-expanded',open);}
+  byId('menu').addEventListener('click',function(){menu(!document.body.classList.contains('toc-open'));});
+  addEventListener('keydown',function(e){if(e.key==='Escape')menu(false);});
+
+  byId('theme').addEventListener('click',function(){
+    var dark=root.dataset.theme?root.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+    root.dataset.theme=dark?'light':'dark';save('aikit-theme',root.dataset.theme);
+  });
+
+  function fromHash(){
+    var h=location.hash.slice(1);if(!h)return;
+    if(OLD[h])h=OLD[h];
+    if(/^vi-/.test(h)&&root.dataset.lang!=='vi')setLang('vi');
+    go(local(h));
+  }
+  addEventListener('hashchange',fromHash);
+  fromHash();spy();
+})();
+</script>
+</body>
+</html>
