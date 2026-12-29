@@ -1,4 +1,4 @@
-# Codex target (0.8.1, for Codex CLI 0.169)
+# Codex target (0.9.1, for Codex CLI 0.169)
 
 > In this repo this folder is the built plugin (`out/` in the source repo): read `out/X` below as `X` here. `build.py`, `src/` and `evals/` are not published.
 
@@ -104,3 +104,5 @@ Not verified live: that Codex resolves `../../` paths from an installed plugin a
 - 0.7.0: the decision log of unattended builds (Claude plugin 1.12.0): `decision-log.py` and `ship-build/references/decision-log.md`; `ship-review` reads the log after its own findings.
 - 0.8.0: results with the intent, local state in `.ai-local/` (Claude plugin 1.13.0): `local_state.py`, `record.py`; an old `.gdv/` is still read for one release. An older package of this target reads reviews only in `.gdv/reviews/`: `record.py` writes there too while the clone has that folder.
 - 0.8.1: fixes of Claude plugin 1.13.1 (folder names with accents on Windows, `record.py`); the gate no longer needs `scripts/local_state.py`, so `hooks/` copied alone next to `pre-push.sh` checks pushes again.
+- 0.9.0: cleanup of merged branches and worktrees (Claude plugin 1.14.0): `branch-cleanup.py`, `ship-anything/references/cleanup.md`; `apply` is denied until a person approves it (gate `delete-branch`). Gap: no line at session start; say "dọn dẹp" or run `$gdv-ai-kit:ship-doctor`.
+- 0.9.1: fixes of Claude plugin 1.14.1 (`branch-cleanup.py`, the gate `delete-branch`); the build skill and the cleanup guide no longer promise a line at session start.

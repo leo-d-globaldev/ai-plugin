@@ -15,7 +15,8 @@ Gates:
                 a recorded review whose verdict is "important" -> ask.
   main-branch   push to main/master/develop, or a push from that branch -> ask
   force-push    git push --force / -f / --force-with-lease / +refspec -> ask
-  delete-branch git branch -D, git push --delete, git push origin :branch -> ask
+  delete-branch git branch -D, git push --delete, git push origin :branch -> ask; scripts/branch-cleanup.py apply
+                -> ask, naming every item; not on its own or with items the command does not spell out -> deny
   hub           the main branch of a hub repo (`hub: repo`, intent home inside it): same rules as ai/ledger
   ledger        the ai/ledger branch (intents and work log, scripts/ledger.py): a push that only sends it needs no
                 review and is not a main-branch push; a force push, +refspec, --delete or :ai/ledger aimed at it, or
@@ -514,10 +515,79 @@ def ledger_local(cmd):
     return False
 
 
+_ARG = r"""(?:'[^'\n]*'|"[^"$`\\\n]*"|[^\s'"$`\\;|&<>(){}*?\[\]#~]+)"""
+CLEANUP_ALONE = re.compile(   # [cd DIR &&] [approval token] [python3] .../branch-cleanup.py apply ID... [2>&1]
+    rf"""\s*(?:cd\s+{_ARG}\s*&&\s*)?(?:GDV_APPROVED=[\w-]+\s+)?(?:[\w./-]*python[\d.]*\s+)?"""
+    r"""(?:"(?:[^"$`\n]|\$\{CLAUDE_PLUGIN_ROOT\})*branch-cleanup\.py"|'[^'\n]*branch-cleanup\.py'|[\w./@+-]*branch-cleanup\.py)"""
+    rf"""\s+apply((?:[ \t]+{_ARG})*?)[ \t]*(?:2>&1)?\s*""")
+# commands that only read the script, name it in a message, or commit it; anything else that holds both words is suspect
+READER = re.compile(r"(?:git\s+(?:commit|log|show|diff|grep|add|status|blame)|grep|rg|cat|sed|head|tail|wc|echo|ls|cd|[\w./-]*python[\d.]*\s+-m\s+py_compile)(?:\s|$)")
+# text the shell passes on as it is: $(cat <<'EOF' ... EOF) as an argument, git commit -F - <<'EOF' ... EOF, and -m '...'
+INERT = re.compile(r"\$\(cat <<'(\w+)'\n.*?\n\1\n\s*\)|(?<=\s)(?:-F|--file)[ =]?-[ \t]+<<'(\w+)'\n.*?\n\2(?=\n|$)|(?<=\s)-a?m\s*'[^']*'", re.S)
+
+
+def only_reads(cmd):
+    """True when every part of CMD is a READER and nothing in it runs another command inside (`..`, $(..), <(..))."""
+    if re.search(r"[`$]|[<>]\(", cmd):
+        return False
+    parts = [p.strip() for p in re.split(r"[;|&\n]", cmd.replace("2>&1", ""))]   # split, not one pattern: that can take forever
+    return all(READER.match(p) for p in parts if p)
+
+
+# the word after the script's name (a redirection may stand between), and a word the shell passes on exactly as it is written
+CLEANUP_WORD = re.compile(r"""branch-cleanup\.py["']*[ \t]+(?:\d?>>?[ \t]*[^\s<>]+[ \t]+)*([^\s<>]+)""")
+PLAIN = re.compile(r"""(['"]?)(?:[\w./@+:=,-]|[^\x00-\x7f])*\1""")
+# words that may stand before a program that is run: the shell's own, NAME=VALUE, options and their numbers, and programs that start another
+BEFORE_RUN = re.compile(r"if|then|else|elif|do|while|until|!|\{\}?|\w+=.*|-.+|\d+[smh]?|\$.*|"
+                        r"(?:.*/)?(?:python[\d.]*|(?:ba|z|da|k)?sh|sudo|env|time|timeout|nice|nohup|exec|eval|command|xargs)", re.S)
+
+
+def cleanup_hidden(text):
+    """True when branch-cleanup.py is run with a first word that the shell still changes ($A, app\\ly, ap''ply) or that xargs adds:
+    it may be `apply`. A script name that the shell puts together, or a runner not listed above, is not seen: a reminder, not a wall."""
+    for part in re.split(r"[;|&\n()]", text.replace("\\\n", " ").replace("2>&1", "")):
+        before, found, _ = part.partition("branch-cleanup.py")
+        if not found:
+            continue
+        for q in "\"'":   # cut the word that holds the script: from its open quote, else from the last space
+            if before.count(q) % 2:
+                before = before[:before.rindex(q)]
+                break
+        else:
+            before = before[:max(before.rfind(c) for c in " \t`") + 1]
+        words = [w.strip("\"'`") for w in before.split()]
+        if not all(BEFORE_RUN.fullmatch(w) for w in words if w):
+            continue
+        m = CLEANUP_WORD.search(part)
+        if "xargs" in words or (m and not PLAIN.fullmatch(m[1])):
+            return True
+    return False
+
+
+def cleanup_check(cmd):
+    """branch-cleanup.py apply deletes from inside Python, where the other rules cannot see it. The prompt is the person's
+    last look, so it names every item; a command it could not name in full is blocked, not asked."""
+    rest = re.sub(r"\bgit\s+apply\b", "git", INERT.sub("TEXT", cmd))
+    named = rest.partition("branch-cleanup.py")[2]
+    if only_reads(rest) or not (re.search(r"\bapply\b", named) or cleanup_hidden(rest)):
+        return False
+    m = CLEANUP_ALONE.fullmatch(cmd)
+    ids = [re.fullmatch(r"(worktree|branch|origin):(.+)@([0-9a-f]{40,64})", a[1:-1] if a[0] in "'\"" else a)
+           for a in re.findall(_ARG, m.group(1))] if m else []
+    if not ids or not all(ids):
+        return out("block", "delete-branch", "Run branch-cleanup.py apply on its own, with the full ids of the ticked items written out "
+                                             "(KIND:NAME@COMMIT, each in single quotes): the prompt has to name everything it deletes. "
+                                             "Only mentioning it in a text? Put the text in a file (git commit -F, gh pr create --body-file).")
+    return out("ask", "delete-branch", "This deletes " + ", ".join(
+        f"{i[1]} {re.sub(r'[^ -~]', lambda c: c[0] if c[0].isprintable() else '?', i[2])} ({i[3][:7]})" for i in ids) + ". Compare with what was ticked.")
+
+
 def bash_checks(cmd, cwd, kit, cfg):
     if ledger_local(cmd):
         return out("block", "ledger", f"{LEDGER} holds the only copy of the intents and work log records: it is not "
                                       "deleted, renamed over, reset or moved by hand. Use scripts/ledger.py.")
+    if cleanup_check(cmd):
+        return True
     if push_checks(cmd, cwd, kit):
         return True
     if re.search(r"\bgit\s+branch\s+(-D|--delete\s+--force|-d)\b", cmd):
